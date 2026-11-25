@@ -1,0 +1,39 @@
+{
+  "name": {
+    "en": "W400 air washer",
+    "nl": "W400 luchtwasser"
+  },
+  "class": "humidifier",
+  "platforms": ["local"],
+  "connectivity": ["ble"],
+  "capabilities": [
+    "onoff",
+    "boneco_target_humidity",
+    "measure_humidity",
+    "measure_temperature",
+    "boneco_mode",
+    "boneco_fan_level",
+    "locked",
+    "boneco_alarm_no_water",
+    "boneco_alarm_cleaning",
+    "boneco_alarm_iss",
+    "boneco_days_until_cleaning"
+  ],
+  "capabilitiesOptions": {
+    "locked": {
+      "title": { "en": "Child lock", "nl": "Kinderslot" },
+      "insights": false
+    }
+  },
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "pair": [
+    { "id": "pair_w400" }
+  ],
+  "repair": [
+    { "id": "pair_w400" }
+  ]
+}

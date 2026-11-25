@@ -1,0 +1,115 @@
+<style>
+  .boneco-pair { padding: 0 4px; }
+  .boneco-pair ol { padding-left: 20px; line-height: 1.5; }
+  .boneco-device { display: flex; justify-content: space-between; align-items: center; padding: 12px;
+    margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; }
+  .boneco-device.selected { border-color: #00A0DC; background: #e6f6fc; }
+  .boneco-device small { color: #777; }
+  .boneco-status { margin: 16px 0; padding: 12px; border-radius: 8px; background: #f4f4f4; }
+  .boneco-status.error { background: #fde8e8; color: #9b1c1c; }
+  .boneco-hidden { display: none; }
+</style>
+
+<div class="boneco-pair">
+  <p data-i18n="pair.intro"></p>
+  <ol>
+    <li data-i18n="pair.step_close_app"></li>
+    <li data-i18n="pair.step_pairing_mode"></li>
+    <li data-i18n="pair.step_select"></li>
+  </ol>
+
+  <button id="search-button" class="homey-button-secondary-full" data-i18n="pair.search"></button>
+  <div id="device-list"></div>
+
+  <button id="pair-button" class="homey-button-primary-full boneco-hidden" data-i18n="pair.start"></button>
+  <div id="status" class="boneco-status boneco-hidden"></div>
+</div>
+
+<script type="application/javascript">
+  (function () {
+    var selectedDevice = null;
+    var busy = false;
+    var searchButton = document.getElementById('search-button');
+    var pairButton = document.getElementById('pair-button');
+    var deviceList = document.getElementById('device-list');
+    var statusBox = document.getElementById('status');
+
+    function showStatus(textKey, isError, extra) {
+      statusBox.classList.remove('boneco-hidden');
+      statusBox.classList.toggle('error', !!isError);
+      statusBox.textContent = Homey.__(textKey) + (extra ? ' ' + extra : '');
+    }
+
+    function renderDevices(devices) {
+      deviceList.innerHTML = '';
+      if (devices.length === 0) {
+        showStatus('pair.none_found', true);
+        return;
+      }
+      statusBox.classList.add('boneco-hidden');
+      devices.forEach(function (device) {
+        var row = document.createElement('div');
+        row.className = 'boneco-device';
+        var label = document.createElement('div');
+        label.textContent = device.name;
+        var details = document.createElement('small');
+        details.textContent = device.address + (device.pairingActive ? ' · ' + Homey.__('pair.in_pairing_mode') : '');
+        row.appendChild(label);
+        row.appendChild(details);
+        row.addEventListener('click', function () {
+          if (busy) return;
+          selectedDevice = device;
+          Array.prototype.forEach.call(deviceList.children, function (child) { child.classList.remove('selected'); });
+          row.classList.add('selected');
+          pairButton.classList.remove('boneco-hidden');
+        });
+        deviceList.appendChild(row);
+      });
+      if (devices.length === 1) deviceList.children[0].click();
+    }
+
+    searchButton.addEventListener('click', function () {
+      if (busy) return;
+      busy = true;
+      selectedDevice = null;
+      pairButton.classList.add('boneco-hidden');
+      deviceList.innerHTML = '';
+      showStatus('pair.searching');
+      Homey.emit('discover').then(function (devices) {
+        busy = false;
+        renderDevices(devices);
+      }).catch(function (error) {
+        busy = false;
+        showStatus('pair.failed', true, error.message || error);
+      });
+    });
+
+    Homey.on('pairing_status', function (status) {
+      showStatus('pair.status_' + status);
+    });
+
+    pairButton.addEventListener('click', function () {
+      if (busy || !selectedDevice) return;
+      busy = true;
+      pairButton.classList.add('boneco-hidden');
+      Homey.emit('start_pairing', selectedDevice).then(function (result) {
+        if (result && result.repaired) {
+          showStatus('pair.repaired');
+          Homey.done();
+          return;
+        }
+        showStatus('pair.success');
+        return Homey.createDevice(result).then(function () {
+          Homey.done();
+        });
+      }).catch(function (error) {
+        busy = false;
+        pairButton.classList.remove('boneco-hidden');
+        showStatus('pair.failed', true, error.message || error);
+      });
+    });
+
+    if (typeof Homey.ready === 'function') Homey.ready();
+    searchButton.click();
+  })();
+</script>

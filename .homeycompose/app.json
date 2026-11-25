@@ -1,0 +1,30 @@
+{
+  "id": "nl.boneco.test",
+  "version": "1.0.0",
+  "compatibility": ">=12.2.0",
+  "sdk": 3,
+  "platforms": ["local"],
+  "name": {
+    "en": "BONECO W400",
+    "nl": "BONECO W400"
+  },
+  "description": {
+    "en": "Control the BONECO W400 air washer over Bluetooth",
+    "nl": "Bedien de BONECO W400 luchtwasser via Bluetooth"
+  },
+  "category": ["climate"],
+  "permissions": ["homey:wireless:ble"],
+  "brandColor": "#00A0DC",
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "RadboudV"
+  },
+  "source": "https://github.com/RadboudV/nl.boneco.test",
+  "bugs": {
+    "url": "https://github.com/RadboudV/nl.boneco.test/issues"
+  }
+}

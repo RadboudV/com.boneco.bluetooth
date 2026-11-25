@@ -1,0 +1,14 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Cleaning needed",
+    "nl": "Reinigen nodig"
+  },
+  "insights": true,
+  "insightsTitleTrue": { "en": "Cleaning needed", "nl": "Reinigen nodig" },
+  "insightsTitleFalse": { "en": "Cleaning done", "nl": "Gereinigd" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/clean.svg"
+}

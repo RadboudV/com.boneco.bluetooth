@@ -1,0 +1,16 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Fan level",
+    "nl": "Ventilatorstand"
+  },
+  "min": 1,
+  "max": 6,
+  "step": 1,
+  "decimals": 0,
+  "getable": true,
+  "setable": true,
+  "insights": true,
+  "uiComponent": "slider",
+  "icon": "/assets/icons/fan.svg"
+}

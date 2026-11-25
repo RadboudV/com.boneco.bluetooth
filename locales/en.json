@@ -1,0 +1,22 @@
+{
+  "errors": {
+    "no_key": "No pairing key stored. Use Repair to pair the W400 again."
+  },
+  "pair": {
+    "intro": "Pair your BONECO W400 (non-SMART edition) over Bluetooth.",
+    "step_close_app": "Close the BONECO app on your phone; the W400 accepts only one Bluetooth connection at a time.",
+    "step_pairing_mode": "Put the W400 in pairing mode: press and hold the power button for at least 7 seconds, until the LED flashes blue.",
+    "step_select": "Select the W400 below and tap Pair. When asked, press the power button once to confirm.",
+    "search": "Search again",
+    "start": "Pair",
+    "searching": "Searching for BONECO devices…",
+    "none_found": "No BONECO device found. Make sure the W400 is switched on and close to Homey, then search again.",
+    "in_pairing_mode": "in pairing mode",
+    "status_waiting_for_pairing_mode": "Waiting for pairing mode: hold the power button for 7 seconds until the LED flashes blue…",
+    "status_connecting": "Connecting…",
+    "status_press_button": "Press the power button on the W400 once to confirm pairing.",
+    "success": "Paired. Adding the device…",
+    "repaired": "Paired again.",
+    "failed": "Pairing failed:"
+  }
+}

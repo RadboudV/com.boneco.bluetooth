@@ -1,0 +1,14 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Replace Ionic Silver Stick",
+    "nl": "Ionic Silver Stick vervangen"
+  },
+  "insights": true,
+  "insightsTitleTrue": { "en": "ISS replacement needed", "nl": "ISS vervangen nodig" },
+  "insightsTitleFalse": { "en": "ISS replaced", "nl": "ISS vervangen" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/clean.svg"
+}

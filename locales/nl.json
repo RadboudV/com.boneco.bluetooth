@@ -1,0 +1,22 @@
+{
+  "errors": {
+    "no_key": "Geen koppelsleutel opgeslagen. Gebruik Repareren om de W400 opnieuw te koppelen."
+  },
+  "pair": {
+    "intro": "Koppel je BONECO W400 (niet-SMART uitvoering) via Bluetooth.",
+    "step_close_app": "Sluit de BONECO-app op je telefoon; de W400 accepteert maar één Bluetooth-verbinding tegelijk.",
+    "step_pairing_mode": "Zet de W400 in koppelmodus: houd de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert.",
+    "step_select": "Kies hieronder de W400 en tik op Koppelen. Druk daarna, als daarom gevraagd wordt, één keer op de aan/uit-knop.",
+    "search": "Opnieuw zoeken",
+    "start": "Koppelen",
+    "searching": "Zoeken naar BONECO-apparaten…",
+    "none_found": "Geen BONECO-apparaat gevonden. Controleer of de W400 aan staat en dicht bij Homey staat, en zoek opnieuw.",
+    "in_pairing_mode": "in koppelmodus",
+    "status_waiting_for_pairing_mode": "Wachten op koppelmodus: houd de aan/uit-knop 7 seconden ingedrukt tot de led blauw knippert…",
+    "status_connecting": "Verbinden…",
+    "status_press_button": "Druk één keer op de aan/uit-knop van de W400 om het koppelen te bevestigen.",
+    "success": "Gekoppeld. Apparaat wordt toegevoegd…",
+    "repaired": "Opnieuw gekoppeld.",
+    "failed": "Koppelen mislukt:"
+  }
+}

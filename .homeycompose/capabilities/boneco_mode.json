@@ -1,0 +1,17 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Mode",
+    "nl": "Modus"
+  },
+  "values": [
+    { "id": "normal", "title": { "en": "Normal", "nl": "Normaal" } },
+    { "id": "auto", "title": { "en": "Auto", "nl": "Automatisch" } },
+    { "id": "sleep", "title": { "en": "Sleep", "nl": "Slaap" } },
+    { "id": "baby", "title": { "en": "Baby", "nl": "Baby" } }
+  ],
+  "getable": true,
+  "setable": true,
+  "uiComponent": "picker",
+  "icon": "/assets/icons/mode.svg"
+}

@@ -1,0 +1,14 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Days until cleaning",
+    "nl": "Dagen tot reinigen"
+  },
+  "units": { "en": "days", "nl": "dagen" },
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "insights": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/clean.svg"
+}

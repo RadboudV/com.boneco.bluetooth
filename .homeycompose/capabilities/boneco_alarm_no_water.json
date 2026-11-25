@@ -1,0 +1,14 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Water tank empty",
+    "nl": "Watertank leeg"
+  },
+  "insights": true,
+  "insightsTitleTrue": { "en": "Water tank empty", "nl": "Watertank leeg" },
+  "insightsTitleFalse": { "en": "Water tank refilled", "nl": "Watertank bijgevuld" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/water.svg"
+}

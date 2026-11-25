@@ -1,0 +1,238 @@
+import Homey from 'homey';
+import { BonecoConnection, BleManagerLike, ConnectedSession } from '../../lib/connection';
+import {
+  DeviceInfo, DeviceState, MODE_IDS, modeStatusFromId,
+} from '../../lib/protocol';
+
+/** Capability values the user (or a flow) can change. */
+export interface RequestedChanges {
+  onoff?: boolean;
+  boneco_target_humidity?: number;
+  boneco_mode?: string;
+  boneco_fan_level?: number;
+  locked?: boolean;
+}
+
+const CAPABILITIES = [
+  'onoff',
+  'boneco_target_humidity',
+  'measure_humidity',
+  'measure_temperature',
+  'boneco_mode',
+  'boneco_fan_level',
+  'locked',
+  'boneco_alarm_no_water',
+  'boneco_alarm_cleaning',
+  'boneco_alarm_iss',
+  'boneco_days_until_cleaning',
+];
+
+const FAILURES_BEFORE_UNAVAILABLE = 3;
+const RETRY_AFTER_FAILURE_MS = 15_000;
+/** Give the W400 a moment to apply a write before reading the state back. */
+const SETTLE_AFTER_WRITE_MS = 500;
+
+export default class BonecoW400Device extends Homey.Device {
+  private connection!: BonecoConnection;
+  private pollTimer?: NodeJS.Timeout;
+  private consecutiveFailures = 0;
+  private stopped = false;
+
+  async onInit(): Promise<void> {
+    for (const capability of CAPABILITIES) {
+      if (!this.hasCapability(capability)) await this.addCapability(capability);
+    }
+
+    this.connection = new BonecoConnection(
+      this.homey.ble as unknown as BleManagerLike,
+      this.getData().id,
+      this.log.bind(this),
+    );
+
+    // Debounced like ha-boneco: several slider/toggle changes within a second become one write.
+    this.registerMultipleCapabilityListener(
+      ['onoff', 'boneco_target_humidity', 'boneco_mode', 'boneco_fan_level', 'locked'],
+      async (changedValues) => this.applyChanges(changedValues as RequestedChanges),
+      1000,
+    );
+
+    if (!this.getStoreValue('deviceKey')) {
+      await this.setUnavailable(this.homey.__('errors.no_key'));
+      return;
+    }
+    this.schedulePoll(1000);
+  }
+
+  async onUninit(): Promise<void> {
+    this.stopPolling();
+  }
+
+  async onDeleted(): Promise<void> {
+    this.stopPolling();
+  }
+
+  async onSettings({ changedKeys }: { changedKeys: string[] }): Promise<void> {
+    if (changedKeys.includes('poll_interval')) this.schedulePoll(1000);
+  }
+
+  /** Called by the driver after a successful repair. */
+  async onRepaired(deviceKeyHex: string): Promise<void> {
+    await this.setStoreValue('deviceKey', deviceKeyHex);
+    this.consecutiveFailures = 0;
+    await this.setAvailable();
+    this.schedulePoll(1000);
+  }
+
+  // -------------------------------------------------------------------------
+  // Polling
+  // -------------------------------------------------------------------------
+
+  private stopPolling(): void {
+    this.stopped = true;
+    if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
+    this.pollTimer = undefined;
+  }
+
+  private schedulePoll(delayMs?: number): void {
+    if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
+    this.stopped = false;
+    const intervalMs = Math.max(30, Number(this.getSetting('poll_interval')) || 60) * 1000;
+    this.pollTimer = this.homey.setTimeout(() => this.poll(), delayMs ?? intervalMs);
+  }
+
+  private async poll(): Promise<void> {
+    if (this.stopped) return;
+    try {
+      await this.withDevice(async () => undefined);
+      this.schedulePoll();
+    } catch {
+      this.schedulePoll(this.consecutiveFailures < FAILURES_BEFORE_UNAVAILABLE ? RETRY_AFTER_FAILURE_MS : undefined);
+    }
+  }
+
+  /**
+   * Connect, run the work, read state + info, update capabilities, disconnect.
+   * Tracks failures and availability.
+   */
+  private async withDevice(work: (session: ConnectedSession) => Promise<void>): Promise<void> {
+    try {
+      await this.connection.run(this.getStoreValue('deviceKey'), async (session) => {
+        await work(session);
+        const rawState = await session.readRawState();
+        const rawInfo = await session.readRawInfo();
+        if (this.getSetting('debug_logging')) {
+          this.log(`state=${rawState.toString('hex')} info=${rawInfo.toString('hex')}`);
+        }
+        await this.updateFromDevice(new DeviceState(rawState), await session.readInfo());
+      });
+      this.consecutiveFailures = 0;
+      if (!this.getAvailable()) await this.setAvailable();
+    } catch (error) {
+      this.consecutiveFailures++;
+      const message = error instanceof Error ? error.message : String(error);
+      this.error(`Bluetooth operation failed (${this.consecutiveFailures}x): ${message}`);
+      if (this.consecutiveFailures >= FAILURES_BEFORE_UNAVAILABLE) {
+        await this.setUnavailable(message).catch(this.error.bind(this));
+      }
+      throw error;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Writing
+  // -------------------------------------------------------------------------
+
+  /** Apply user changes: read the current state, change it, write it back, re-read. */
+  async applyChanges(changes: RequestedChanges): Promise<void> {
+    await this.withDevice(async (session) => {
+      const state = await session.readState();
+      if (changes.onoff !== undefined) state.enabled = changes.onoff;
+      if (changes.locked !== undefined) state.locked = changes.locked;
+      if (changes.boneco_target_humidity !== undefined) state.setTargetHumidity(changes.boneco_target_humidity);
+      if (changes.boneco_mode !== undefined) state.modeStatus = modeStatusFromId(changes.boneco_mode);
+      // Fan level last: the W400 (and pyboneco) switch to Normal mode when a fan level is set.
+      if (changes.boneco_fan_level !== undefined) state.setFanLevel(changes.boneco_fan_level);
+      await session.writeState(state);
+      await this.settle();
+    });
+  }
+
+  async resetReminder(reminder: 'cleaning' | 'iss'): Promise<void> {
+    await this.withDevice(async (session) => {
+      const state = await session.readState();
+      if (reminder === 'cleaning') state.resetCleanReminder();
+      else state.resetIssReminder();
+      await session.writeState(state);
+      await this.settle();
+    });
+  }
+
+  private settle(): Promise<void> {
+    return new Promise((resolve) => this.homey.setTimeout(resolve, SETTLE_AFTER_WRITE_MS));
+  }
+
+  // -------------------------------------------------------------------------
+  // Reading
+  // -------------------------------------------------------------------------
+
+  private async updateFromDevice(state: DeviceState, info: DeviceInfo): Promise<void> {
+    const previousNoWater = this.getCapabilityValue('boneco_alarm_no_water');
+    const previousCleaning = this.getCapabilityValue('boneco_alarm_cleaning');
+    const previousTarget = this.getCapabilityValue('boneco_target_humidity');
+    const previousMode = this.getCapabilityValue('boneco_mode');
+
+    const mode = MODE_IDS[state.modeStatus];
+    const daysUntilCleaning = DeviceState.daysUntil(state.reminderCleanTimestamp);
+
+    await this.setValue('onoff', state.enabled);
+    await this.setValue('boneco_target_humidity', state.targetHumidity);
+    await this.setValue('boneco_mode', mode);
+    await this.setValue('boneco_fan_level', state.fanLevel >= 1 ? state.fanLevel : null);
+    await this.setValue('locked', state.locked);
+    await this.setValue('measure_humidity', info.humidity);
+    await this.setValue('measure_temperature', info.temperature);
+    await this.setValue('boneco_alarm_no_water', info.noWater);
+    await this.setValue('boneco_alarm_cleaning', state.cleaningNeeded);
+    await this.setValue('boneco_alarm_iss', state.changeIssNeeded);
+    await this.setValue('boneco_days_until_cleaning', daysUntilCleaning);
+
+    // Flow triggers on transitions only (not on the first read after start-up).
+    if (previousNoWater === false && info.noWater) {
+      await this.trigger('water_tank_empty');
+    } else if (previousNoWater === true && !info.noWater) {
+      await this.trigger('water_tank_refilled');
+    }
+    if (previousCleaning === false && state.cleaningNeeded) await this.trigger('cleaning_needed');
+    if (previousTarget !== null && previousTarget !== state.targetHumidity) {
+      await this.trigger('target_humidity_changed', { target_humidity: state.targetHumidity });
+    }
+    if (previousMode !== null && previousMode !== mode) await this.trigger('mode_changed', { mode });
+
+    await this.updateInfoSettings(info);
+  }
+
+  private async setValue(capability: string, value: unknown): Promise<void> {
+    if (this.getCapabilityValue(capability) === value) return;
+    await this.setCapabilityValue(capability, value).catch(this.error.bind(this));
+  }
+
+  private async trigger(cardId: string, tokens: Record<string, unknown> = {}): Promise<void> {
+    await this.homey.flow.getDeviceTriggerCard(cardId).trigger(this, tokens).catch(this.error.bind(this));
+  }
+
+  private async updateInfoSettings(info: DeviceInfo): Promise<void> {
+    const wanted: Record<string, string> = {
+      firmware_version: info.softwareVersion,
+      hardware_version: info.hardwareVersion,
+      serial_number: String(info.serialNumber),
+      bluetooth_address: this.getStoreValue('address') || '-',
+    };
+    const changed: Record<string, string> = {};
+    for (const [key, value] of Object.entries(wanted)) {
+      if (this.getSetting(key) !== value) changed[key] = value;
+    }
+    if (Object.keys(changed).length > 0) await this.setSettings(changed).catch(this.error.bind(this));
+  }
+}
+
+module.exports = BonecoW400Device;
