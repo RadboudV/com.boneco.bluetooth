@@ -1,4 +1,5 @@
 {
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.boneco.test",
   "version": "1.0.1",
   "compatibility": ">=12.2.0",
@@ -33,289 +34,6 @@
   "bugs": {
     "url": "https://github.com/RadboudV/nl.boneco.test/issues"
   },
-  "capabilities": {
-    "boneco_alarm_cleaning": {
-      "type": "boolean",
-      "title": {
-        "en": "Cleaning needed",
-        "nl": "Reinigen nodig"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Cleaning needed",
-        "nl": "Reinigen nodig"
-      },
-      "insightsTitleFalse": {
-        "en": "Cleaning done",
-        "nl": "Gereinigd"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_alarm_iss": {
-      "type": "boolean",
-      "title": {
-        "en": "Replace Ionic Silver Stick",
-        "nl": "Ionic Silver Stick vervangen"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "ISS replacement needed",
-        "nl": "ISS vervangen nodig"
-      },
-      "insightsTitleFalse": {
-        "en": "ISS replaced",
-        "nl": "ISS vervangen"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_alarm_no_water": {
-      "type": "boolean",
-      "title": {
-        "en": "Water tank empty",
-        "nl": "Watertank leeg"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Water tank empty",
-        "nl": "Watertank leeg"
-      },
-      "insightsTitleFalse": {
-        "en": "Water tank refilled",
-        "nl": "Watertank bijgevuld"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/water.svg"
-    },
-    "boneco_days_until_cleaning": {
-      "type": "number",
-      "title": {
-        "en": "Days until cleaning",
-        "nl": "Dagen tot reinigen"
-      },
-      "units": {
-        "en": "days",
-        "nl": "dagen"
-      },
-      "decimals": 0,
-      "getable": true,
-      "setable": false,
-      "insights": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_fan_level": {
-      "type": "number",
-      "title": {
-        "en": "Fan level",
-        "nl": "Ventilatorstand"
-      },
-      "min": 1,
-      "max": 6,
-      "step": 1,
-      "decimals": 0,
-      "getable": true,
-      "setable": true,
-      "insights": true,
-      "uiComponent": "slider",
-      "icon": "/assets/icons/fan.svg"
-    },
-    "boneco_mode": {
-      "type": "enum",
-      "title": {
-        "en": "Mode",
-        "nl": "Modus"
-      },
-      "values": [
-        {
-          "id": "normal",
-          "title": {
-            "en": "Normal",
-            "nl": "Normaal"
-          }
-        },
-        {
-          "id": "auto",
-          "title": {
-            "en": "Auto",
-            "nl": "Automatisch"
-          }
-        },
-        {
-          "id": "sleep",
-          "title": {
-            "en": "Sleep",
-            "nl": "Slaap"
-          }
-        },
-        {
-          "id": "baby",
-          "title": {
-            "en": "Baby",
-            "nl": "Baby"
-          }
-        }
-      ],
-      "getable": true,
-      "setable": true,
-      "uiComponent": "picker",
-      "icon": "/assets/icons/mode.svg"
-    }
-  },
-  "drivers": [
-    {
-      "id": "w400",
-      "name": {
-        "en": "W400 air washer",
-        "nl": "W400 luchtwasser"
-      },
-      "class": "humidifier",
-      "platforms": [
-        "local"
-      ],
-      "connectivity": [
-        "ble"
-      ],
-      "capabilities": [
-        "onoff",
-        "target_humidity",
-        "measure_humidity",
-        "measure_temperature",
-        "boneco_mode",
-        "boneco_fan_level",
-        "locked",
-        "boneco_alarm_no_water",
-        "boneco_alarm_cleaning",
-        "boneco_alarm_iss",
-        "boneco_days_until_cleaning"
-      ],
-      "capabilitiesOptions": {
-        "target_humidity": {
-          "min": 0.3,
-          "max": 0.7,
-          "step": 0.05,
-          "decimals": 2
-        },
-        "locked": {
-          "title": {
-            "en": "Child lock",
-            "nl": "Kinderslot"
-          },
-          "insights": false
-        }
-      },
-      "images": {
-        "small": "/drivers/w400/assets/images/small.png",
-        "large": "/drivers/w400/assets/images/large.png",
-        "xlarge": "/drivers/w400/assets/images/xlarge.png"
-      },
-      "pair": [
-        {
-          "id": "pair_w400"
-        }
-      ],
-      "repair": [
-        {
-          "id": "repair_w400"
-        }
-      ],
-      "settings": [
-        {
-          "type": "group",
-          "label": {
-            "en": "Connection",
-            "nl": "Verbinding"
-          },
-          "children": [
-            {
-              "id": "poll_interval",
-              "type": "number",
-              "label": {
-                "en": "Poll interval",
-                "nl": "Uitleesinterval"
-              },
-              "hint": {
-                "en": "How often Homey connects to the W400 to read its status. The W400 accepts one Bluetooth connection at a time, so while Homey is connected the BONECO phone app cannot connect.",
-                "nl": "Hoe vaak Homey verbinding maakt met de W400 om de status te lezen. De W400 accepteert één Bluetooth-verbinding tegelijk; zolang Homey verbonden is, kan de BONECO-app niet verbinden."
-              },
-              "value": 60,
-              "min": 30,
-              "max": 3600,
-              "units": {
-                "en": "seconds",
-                "nl": "seconden"
-              }
-            },
-            {
-              "id": "debug_logging",
-              "type": "checkbox",
-              "label": {
-                "en": "Log raw Bluetooth data",
-                "nl": "Ruwe Bluetooth-data loggen"
-              },
-              "hint": {
-                "en": "Writes the raw state and info bytes to the app log on every poll. Useful for troubleshooting.",
-                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes naar de app-log. Handig bij problemen."
-              },
-              "value": false
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Device information",
-            "nl": "Apparaatinformatie"
-          },
-          "children": [
-            {
-              "id": "firmware_version",
-              "type": "label",
-              "label": {
-                "en": "Firmware version",
-                "nl": "Firmwareversie"
-              },
-              "value": "-"
-            },
-            {
-              "id": "hardware_version",
-              "type": "label",
-              "label": {
-                "en": "Hardware version",
-                "nl": "Hardwareversie"
-              },
-              "value": "-"
-            },
-            {
-              "id": "serial_number",
-              "type": "label",
-              "label": {
-                "en": "Serial number",
-                "nl": "Serienummer"
-              },
-              "value": "-"
-            },
-            {
-              "id": "bluetooth_address",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth address",
-                "nl": "Bluetooth-adres"
-              },
-              "value": "-"
-            }
-          ]
-        }
-      ]
-    }
-  ],
   "flow": {
     "triggers": [
       {
@@ -568,5 +286,288 @@
         ]
       }
     ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "W400 air washer",
+        "nl": "W400 luchtwasser"
+      },
+      "class": "humidifier",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "ble"
+      ],
+      "capabilities": [
+        "onoff",
+        "target_humidity",
+        "measure_humidity",
+        "measure_temperature",
+        "boneco_mode",
+        "boneco_fan_level",
+        "locked",
+        "boneco_alarm_no_water",
+        "boneco_alarm_cleaning",
+        "boneco_alarm_iss",
+        "boneco_days_until_cleaning"
+      ],
+      "capabilitiesOptions": {
+        "target_humidity": {
+          "min": 0.3,
+          "max": 0.7,
+          "step": 0.05,
+          "decimals": 2
+        },
+        "locked": {
+          "title": {
+            "en": "Child lock",
+            "nl": "Kinderslot"
+          },
+          "insights": false
+        }
+      },
+      "images": {
+        "small": "/drivers/w400/assets/images/small.png",
+        "large": "/drivers/w400/assets/images/large.png",
+        "xlarge": "/drivers/w400/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "pair_w400"
+        }
+      ],
+      "repair": [
+        {
+          "id": "repair_w400"
+        }
+      ],
+      "id": "w400",
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Connection",
+            "nl": "Verbinding"
+          },
+          "children": [
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Poll interval",
+                "nl": "Uitleesinterval"
+              },
+              "hint": {
+                "en": "How often Homey connects to the W400 to read its status. The W400 accepts one Bluetooth connection at a time, so while Homey is connected the BONECO phone app cannot connect.",
+                "nl": "Hoe vaak Homey verbinding maakt met de W400 om de status te lezen. De W400 accepteert één Bluetooth-verbinding tegelijk; zolang Homey verbonden is, kan de BONECO-app niet verbinden."
+              },
+              "value": 60,
+              "min": 30,
+              "max": 3600,
+              "units": {
+                "en": "seconds",
+                "nl": "seconden"
+              }
+            },
+            {
+              "id": "debug_logging",
+              "type": "checkbox",
+              "label": {
+                "en": "Log raw Bluetooth data",
+                "nl": "Ruwe Bluetooth-data loggen"
+              },
+              "hint": {
+                "en": "Writes the raw state and info bytes to the app log on every poll. Useful for troubleshooting.",
+                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes naar de app-log. Handig bij problemen."
+              },
+              "value": false
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Device information",
+            "nl": "Apparaatinformatie"
+          },
+          "children": [
+            {
+              "id": "firmware_version",
+              "type": "label",
+              "label": {
+                "en": "Firmware version",
+                "nl": "Firmwareversie"
+              },
+              "value": "-"
+            },
+            {
+              "id": "hardware_version",
+              "type": "label",
+              "label": {
+                "en": "Hardware version",
+                "nl": "Hardwareversie"
+              },
+              "value": "-"
+            },
+            {
+              "id": "serial_number",
+              "type": "label",
+              "label": {
+                "en": "Serial number",
+                "nl": "Serienummer"
+              },
+              "value": "-"
+            },
+            {
+              "id": "bluetooth_address",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth address",
+                "nl": "Bluetooth-adres"
+              },
+              "value": "-"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "capabilities": {
+    "boneco_alarm_cleaning": {
+      "type": "boolean",
+      "title": {
+        "en": "Cleaning needed",
+        "nl": "Reinigen nodig"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Cleaning needed",
+        "nl": "Reinigen nodig"
+      },
+      "insightsTitleFalse": {
+        "en": "Cleaning done",
+        "nl": "Gereinigd"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_alarm_iss": {
+      "type": "boolean",
+      "title": {
+        "en": "Replace Ionic Silver Stick",
+        "nl": "Ionic Silver Stick vervangen"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "ISS replacement needed",
+        "nl": "ISS vervangen nodig"
+      },
+      "insightsTitleFalse": {
+        "en": "ISS replaced",
+        "nl": "ISS vervangen"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_alarm_no_water": {
+      "type": "boolean",
+      "title": {
+        "en": "Water tank empty",
+        "nl": "Watertank leeg"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Water tank empty",
+        "nl": "Watertank leeg"
+      },
+      "insightsTitleFalse": {
+        "en": "Water tank refilled",
+        "nl": "Watertank bijgevuld"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/water.svg"
+    },
+    "boneco_days_until_cleaning": {
+      "type": "number",
+      "title": {
+        "en": "Days until cleaning",
+        "nl": "Dagen tot reinigen"
+      },
+      "units": {
+        "en": "days",
+        "nl": "dagen"
+      },
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_fan_level": {
+      "type": "number",
+      "title": {
+        "en": "Fan level",
+        "nl": "Ventilatorstand"
+      },
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "decimals": 0,
+      "getable": true,
+      "setable": true,
+      "insights": true,
+      "uiComponent": "slider",
+      "icon": "/assets/icons/fan.svg"
+    },
+    "boneco_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Mode",
+        "nl": "Modus"
+      },
+      "values": [
+        {
+          "id": "normal",
+          "title": {
+            "en": "Normal",
+            "nl": "Normaal"
+          }
+        },
+        {
+          "id": "auto",
+          "title": {
+            "en": "Auto",
+            "nl": "Automatisch"
+          }
+        },
+        {
+          "id": "sleep",
+          "title": {
+            "en": "Sleep",
+            "nl": "Slaap"
+          }
+        },
+        {
+          "id": "baby",
+          "title": {
+            "en": "Baby",
+            "nl": "Baby"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "icon": "/assets/icons/mode.svg"
+    }
   }
 }
