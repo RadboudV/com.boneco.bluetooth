@@ -1,4 +1,5 @@
 {
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.boneco.test",
   "version": "1.0.2",
   "compatibility": ">=12.2.0",
@@ -127,8 +128,6 @@
       "uiComponent": "slider",
       "icon": "/assets/icons/fan.svg"
     },
-<<<<<<< HEAD
-=======
     "boneco_humidity_setpoint": {
       "type": "number",
       "title": {
@@ -147,7 +146,6 @@
       "uiComponent": "sensor",
       "icon": "/assets/icons/humidity.svg"
     },
->>>>>>> origin/fix/review-1.0.2
     "boneco_mode": {
       "type": "enum",
       "title": {
@@ -188,28 +186,6 @@
       "setable": true,
       "uiComponent": "picker",
       "icon": "/assets/icons/mode.svg"
-<<<<<<< HEAD
-    },
-    "boneco_target_humidity": {
-      "type": "number",
-      "title": {
-        "en": "Target humidity",
-        "nl": "Gewenste luchtvochtigheid"
-      },
-      "units": {
-        "en": "%"
-      },
-      "min": 30,
-      "max": 70,
-      "step": 5,
-      "decimals": 0,
-      "getable": true,
-      "setable": true,
-      "insights": true,
-      "uiComponent": "slider",
-      "icon": "/assets/icons/humidity.svg"
-=======
->>>>>>> origin/fix/review-1.0.2
     }
   },
   "drivers": [
@@ -228,12 +204,8 @@
       ],
       "capabilities": [
         "onoff",
-<<<<<<< HEAD
-        "boneco_target_humidity",
-=======
         "target_humidity",
         "boneco_humidity_setpoint",
->>>>>>> origin/fix/review-1.0.2
         "measure_humidity",
         "measure_temperature",
         "boneco_mode",
@@ -245,8 +217,6 @@
         "boneco_days_until_cleaning"
       ],
       "capabilitiesOptions": {
-<<<<<<< HEAD
-=======
         "target_humidity": {
           "min": 0.3,
           "max": 0.7,
@@ -254,7 +224,6 @@
           "decimals": 2,
           "insights": false
         },
->>>>>>> origin/fix/review-1.0.2
         "locked": {
           "title": {
             "en": "Child lock",
@@ -275,11 +244,7 @@
       ],
       "repair": [
         {
-<<<<<<< HEAD
-          "id": "pair_w400"
-=======
           "id": "repair_w400"
->>>>>>> origin/fix/review-1.0.2
         }
       ],
       "settings": [
@@ -335,13 +300,8 @@
               "id": "firmware_version",
               "type": "label",
               "label": {
-<<<<<<< HEAD
-                "en": "Firmware version",
-                "nl": "Firmwareversie"
-=======
                 "en": "Firmware version (device)",
                 "nl": "Firmwareversie (apparaat)"
->>>>>>> origin/fix/review-1.0.2
               },
               "value": "-"
             },
@@ -371,8 +331,6 @@
                 "nl": "Bluetooth-adres"
               },
               "value": "-"
-<<<<<<< HEAD
-=======
             },
             {
               "id": "ble_firmware_revision",
@@ -418,7 +376,6 @@
                 "nl": "Versie in Bluetooth-advertentie"
               },
               "value": "-"
->>>>>>> origin/fix/review-1.0.2
             }
           ]
         }
