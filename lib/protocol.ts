@@ -45,8 +45,6 @@ export function normalizeUuid(uuid: string): string {
 // ---------------------------------------------------------------------------
 
 export enum AuthState {
-  /** Connected, nonce not received yet. */
-  WaitingForNonce = -2,
   AuthError = -1,
   GotNonce = 0,
   ConfirmWaiting = 1,
@@ -174,7 +172,7 @@ const AUTH_LEVEL_KEYS: Record<number, Buffer> = {
 export class AuthSession {
   private nonce: Buffer = Buffer.alloc(0);
   private deviceKey: Buffer;
-  private currentState: AuthState = AuthState.WaitingForNonce;
+  private currentState: AuthState = AuthState.AuthError;
   private currentAuthLevel = -1;
   private stateListener?: (state: AuthState) => void;
 
@@ -202,7 +200,7 @@ export class AuthSession {
   }
 
   reset(): void {
-    this.currentState = AuthState.WaitingForNonce;
+    this.currentState = AuthState.AuthError;
   }
 
   /** Notification on characteristicAuth. */

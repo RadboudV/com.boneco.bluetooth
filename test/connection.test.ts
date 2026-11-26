@@ -1,27 +1,16 @@
 /*
- * Simulated W400 over a fake Homey BLE manager, to exercise pairing, login, keep-alive,
- * retries and timeouts of lib/connection.ts. Run with: npx tsx test/connection.test.ts
+ * Simulated W400 over a fake Homey BLE manager, to exercise the full pairing and
+ * login flow of lib/connection.ts. Run with: npx tsx test/connection.test.ts
  */
 
 import assert from 'assert/strict';
 import crypto from 'crypto';
 import {
-  AuthRejectedError, BonecoConnection, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
-  BleServiceLike, TimeoutError,
+  BonecoConnection, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike, BleServiceLike,
 } from '../lib/connection';
 import { DeviceState, UUIDS, normalizeUuid } from '../lib/protocol';
 
 const LEVEL_ZERO_KEY = Buffer.from('00000102010201020102010201020102', 'hex');
-
-const FAST_TIMINGS = {
-  stepTimeoutMs: 300,
-  findTimeoutMs: 300,
-  nonceTimeoutMs: 200,
-  loginTimeoutMs: 500,
-  pairingTimeoutMs: 1_000,
-  idleDisconnectMs: 150,
-  retryDelayMs: 20,
-};
 
 function aesEcb(key: Buffer, block: Buffer): Buffer {
   const cipher = crypto.createCipheriv('aes-128-ecb', key, null);
@@ -29,23 +18,15 @@ function aesEcb(key: Buffer, block: Buffer): Buffer {
   return Buffer.concat([cipher.update(block), cipher.final()]);
 }
 
-function sleep(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
 class FakeCharacteristic implements BleCharacteristicLike {
   value = Buffer.alloc(0);
-  hang = false;
   private listener?: (data: Buffer) => void;
   onWrite?: (data: Buffer) => void;
   onSubscribe?: () => void;
 
   constructor(public uuid: string) {}
 
-  read(): Promise<Buffer> {
-    if (this.hang) return new Promise(() => undefined);
-    return Promise.resolve(Buffer.from(this.value));
-  }
+  async read(): Promise<Buffer> { return Buffer.from(this.value); }
 
   async write(data: Buffer): Promise<void> {
     this.value = Buffer.from(data);
@@ -62,12 +43,11 @@ class FakeCharacteristic implements BleCharacteristicLike {
   notify(data: Buffer): void { this.listener?.(data); }
 }
 
-/** Behaves like the W400 auth protocol. */
+/** Behaves like the W400 auth protocol as implemented by pyboneco's counterpart. */
 class FakeW400 {
   deviceKey = crypto.randomBytes(16);
   pairingMode = false;
-  /** The next N connections never send a nonce (seen on real hardware). */
-  silentConnections = 0;
+  buttonPressed = false;
   connections = 0;
   disconnects = 0;
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
@@ -76,8 +56,6 @@ class FakeW400 {
   readonly info = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceInfo));
   readonly name = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceName));
   private nonce = Buffer.alloc(20);
-  private silentThisConnection = false;
-  private disconnectListener?: () => void;
 
   constructor() {
     const stateBytes = Buffer.alloc(20);
@@ -92,20 +70,10 @@ class FakeW400 {
     this.name.value = Buffer.concat([Buffer.from('W400'), Buffer.alloc(4)]);
 
     this.auth.onSubscribe = () => {
-      if (this.silentThisConnection) return;
       this.nonce = Buffer.concat([Buffer.from([0x01]), crypto.randomBytes(19)]);
       this.auth.notify(this.nonce);
     };
     this.auth.onWrite = (data) => this.handleAuthWrite(data);
-  }
-
-  get openConnections(): number {
-    return this.connections - this.disconnects;
-  }
-
-  /** Simulate the W400 dropping the link (out of range, phone app took over...). */
-  dropLink(): void {
-    this.disconnectListener?.();
   }
 
   private expected(level: number, key: Buffer): Buffer {
@@ -117,6 +85,7 @@ class FakeW400 {
     if (data[0] === 0x03 && data[1] === 0x00) {
       const valid = this.pairingMode && data.subarray(2, 18).equals(this.expected(0, LEVEL_ZERO_KEY));
       this.auth.notify(Buffer.from([0x04, 0x00, valid ? 0x02 : 0x01]));
+      if (valid && this.buttonPressed) setTimeout(() => this.authAndService.notify(Buffer.from([0xC0, 0x01])), 20);
     } else if (data[0] === 0x05) {
       this.auth.notify(Buffer.concat([Buffer.from([0x06, 0x00, 0x00]), this.deviceKey, Buffer.from([0x00])]));
     } else if (data[0] === 0x03 && data[1] === 0x01) {
@@ -134,75 +103,59 @@ class FakeW400 {
       uuid: 'peripheral-1',
       address: 'aa:bb:cc:dd:ee:ff',
       localName: 'W400',
-      manufacturerData: Buffer.alloc(0),
+      get manufacturerData() {
+        return Buffer.from([0x99, 0x02, 66, 0, 0x34, 0x12, 0xE9, 0x07, 5, 17, fake.pairingMode ? 1 : 0]);
+      },
       connect: async () => {
         this.connections++;
-        this.silentThisConnection = this.silentConnections > 0;
-        if (this.silentConnections > 0) this.silentConnections--;
         return {
           discoverAllServicesAndCharacteristics: async () => services,
           disconnect: async () => { this.disconnects++; },
-          once: (_event: 'disconnect', listener: () => void) => { this.disconnectListener = listener; },
         };
       },
     };
-    const advertise = () => {
-      advertisement.manufacturerData = Buffer.from(
-        [0x99, 0x02, 66, 0, 0x34, 0x12, 0xE9, 0x07, 5, 17, this.pairingMode ? 1 : 0],
-      );
-      return advertisement;
-    };
     return {
-      discover: async () => [advertise()],
-      find: async () => advertise(),
+      discover: async () => [advertisement],
+      find: async () => advertisement,
     };
   }
 }
 
+const fake = new FakeW400();
 const silent = () => undefined;
-let passed = 0;
-function ok(name: string): void {
-  passed++;
-  console.log(`ok - ${name}`);
-}
 
 async function main(): Promise<void> {
-  const fake = new FakeW400();
   const manager = fake.manager();
-  const connection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  const connection = new BonecoConnection(manager, 'peripheral-1', silent);
 
   const discovered = await BonecoConnection.discoverDevices(manager);
   assert.equal(discovered.length, 1);
   assert.equal(discovered[0].data.pairingActive, false);
-  assert.equal((await connection.scanForDevice(10))?.pairingActive, false);
-  ok('discovery and pairing-mode scan');
 
-  await assert.rejects(connection.pair({ onWaitingForButton: () => undefined }), AuthRejectedError);
-  ok('pairing outside pairing mode is refused with AuthRejectedError');
+  // Pairing without pairing mode is rejected by the device.
+  await assert.rejects(connection.pair({ onWaitingForButton: () => undefined }), /rejected/);
 
+  // Pairing with button press.
   fake.pairingMode = true;
-  assert.equal((await connection.scanForDevice(10))?.pairingActive, true);
   let askedForButton = false;
   const pairResult = await connection.pair({
     onWaitingForButton: () => {
       askedForButton = true;
+      fake.buttonPressed = true;
       setTimeout(() => fake.authAndService.notify(Buffer.from([0xC0, 0x01])), 20);
     },
   });
-  fake.pairingMode = false;
   assert.equal(askedForButton, true);
   assert.equal(pairResult.deviceKeyHex, fake.deviceKey.toString('hex'));
   assert.equal(pairResult.name, 'W400');
-  assert.equal(fake.openConnections, 0);
-  ok('pairing with button confirmation returns the key and disconnects');
+  assert.equal(pairResult.info.humidity, 41);
+  console.log('ok - pairing with button confirmation returns the device key');
 
-  await assert.rejects(connection.pair({ onWaitingForButton: () => undefined }), AuthRejectedError);
-  ok('pairing without button press after pairing mode ended is refused');
-
-  const key = pairResult.deviceKeyHex;
-  const connectionsBefore = fake.connections;
-  const written = await connection.run(key, async (session) => {
+  // Normal login, read and write.
+  fake.pairingMode = false;
+  const written = await connection.run(pairResult.deviceKeyHex, async (session) => {
     const state = await session.readState();
+    assert.equal(state.targetHumidity, 50);
     state.enabled = true;
     state.setTargetHumidity(60);
     await session.writeState(state);
@@ -210,60 +163,22 @@ async function main(): Promise<void> {
   });
   assert.equal(written.enabled, true);
   assert.equal(written.targetHumidity, 60);
-  await connection.run(key, async (session) => session.readInfo());
-  await connection.run(key, async (session) => session.readState());
-  assert.equal(fake.connections - connectionsBefore, 1, 'three operations share one connection');
-  assert.equal(connection.isConnected, true);
-  ok('login, write, and keep-alive reuse of the connection');
+  console.log('ok - login with stored key, read and write state');
 
-  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  assert.equal(connection.isConnected, false);
-  assert.equal(fake.openConnections, 0);
-  ok('disconnects after the idle time');
+  // Wrong key is rejected.
+  await assert.rejects(connection.run('00'.repeat(16), async () => undefined), /rejected/);
+  console.log('ok - wrong key is rejected');
 
-  fake.silentConnections = 1;
-  const infoAfterRetry = await connection.run(key, async (session) => session.readInfo());
-  assert.equal(infoAfterRetry.humidity, 41);
-  ok('retries once when the W400 sends no nonce');
-
-  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  fake.silentConnections = 5;
-  await assert.rejects(connection.run(key, async () => undefined), /no nonce/);
-  fake.silentConnections = 0;
-  assert.equal(fake.openConnections, 0);
-  ok('gives a clear error when the W400 stays silent');
-
-  await connection.run(key, async (session) => session.readState());
-  fake.dropLink();
-  const connectionsBeforeDrop = fake.connections;
-  await connection.run(key, async (session) => session.readState());
-  assert.equal(fake.connections - connectionsBeforeDrop, 1, 'reconnects after a dropped link');
-  ok('reconnects after the W400 dropped the link');
-
-  fake.state.hang = true;
-  const startedAt = Date.now();
-  await assert.rejects(connection.run(key, async (session) => session.readState()), TimeoutError);
-  const elapsed = Date.now() - startedAt;
-  fake.state.hang = false;
-  assert.ok(elapsed < 3_000, `hanging read gave up after ${elapsed} ms`);
-  assert.equal(connection.isConnected, false);
-  const recovered = await connection.run(key, async (session) => session.readState());
-  assert.equal(recovered.targetHumidity, 60);
-  ok(`a hanging Bluetooth read times out (${elapsed} ms) and the next operation works`);
-
-  await assert.rejects(connection.run('00'.repeat(16), async () => undefined), AuthRejectedError);
-  ok('wrong key is rejected without retry');
-
+  // Operations are serialised and always disconnect.
   await Promise.all([
-    connection.run(key, async (session) => session.readState()),
-    connection.run(key, async (session) => session.readInfo()),
+    connection.run(pairResult.deviceKeyHex, async (session) => session.readState()),
+    connection.run(pairResult.deviceKeyHex, async (session) => session.readInfo()),
   ]);
-  await connection.dispose();
-  assert.equal(fake.openConnections, 0);
-  ok(`dispose closes everything (${fake.connections} connections in total)`);
+  assert.equal(fake.connections, fake.disconnects);
+  console.log(`ok - ${fake.connections} connections, all disconnected`);
 }
 
-main().then(() => console.log(`\n${passed} connection tests passed`)).catch((error) => {
+main().then(() => console.log('\nconnection tests passed')).catch((error) => {
   console.error(error);
   process.exit(1);
 });

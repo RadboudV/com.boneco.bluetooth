@@ -4,10 +4,10 @@ import {
   DeviceInfo, DeviceState, MODE_IDS, modeStatusFromId,
 } from '../../lib/protocol';
 
-/** Capability values the user (or a flow) can change. target_humidity is a fraction (0.30–0.70). */
+/** Capability values the user (or a flow) can change. */
 export interface RequestedChanges {
   onoff?: boolean;
-  target_humidity?: number;
+  boneco_target_humidity?: number;
   boneco_mode?: string;
   boneco_fan_level?: number;
   locked?: boolean;
@@ -15,7 +15,7 @@ export interface RequestedChanges {
 
 const CAPABILITIES = [
   'onoff',
-  'target_humidity',
+  'boneco_target_humidity',
   'measure_humidity',
   'measure_temperature',
   'boneco_mode',
@@ -27,18 +27,10 @@ const CAPABILITIES = [
   'boneco_days_until_cleaning',
 ];
 
-/** Capabilities of earlier versions that are removed on start-up. */
-const OBSOLETE_CAPABILITIES = ['boneco_target_humidity'];
-
 const FAILURES_BEFORE_UNAVAILABLE = 3;
 const RETRY_AFTER_FAILURE_MS = 15_000;
 /** Give the W400 a moment to apply a write before reading the state back. */
 const SETTLE_AFTER_WRITE_MS = 500;
-/**
- * Homey gives capability listeners and flow actions about 10 s. A change that takes longer
- * (scan + connect + login on a busy Bluetooth radio) continues in the background after this limit.
- */
-const RESPONSE_LIMIT_MS = 7_000;
 
 export default class BonecoW400Device extends Homey.Device {
   private connection!: BonecoConnection;
@@ -47,9 +39,6 @@ export default class BonecoW400Device extends Homey.Device {
   private stopped = false;
 
   async onInit(): Promise<void> {
-    for (const capability of OBSOLETE_CAPABILITIES) {
-      if (this.hasCapability(capability)) await this.removeCapability(capability);
-    }
     for (const capability of CAPABILITIES) {
       if (!this.hasCapability(capability)) await this.addCapability(capability);
     }
@@ -62,7 +51,7 @@ export default class BonecoW400Device extends Homey.Device {
 
     // Debounced like ha-boneco: several slider/toggle changes within a second become one write.
     this.registerMultipleCapabilityListener(
-      ['onoff', 'target_humidity', 'boneco_mode', 'boneco_fan_level', 'locked'],
+      ['onoff', 'boneco_target_humidity', 'boneco_mode', 'boneco_fan_level', 'locked'],
       async (changedValues) => this.applyChanges(changedValues as RequestedChanges),
       1000,
     );
@@ -75,11 +64,11 @@ export default class BonecoW400Device extends Homey.Device {
   }
 
   async onUninit(): Promise<void> {
-    await this.shutDown();
+    this.stopPolling();
   }
 
   async onDeleted(): Promise<void> {
-    await this.shutDown();
+    this.stopPolling();
   }
 
   async onSettings({ changedKeys }: { changedKeys: string[] }): Promise<void> {
@@ -94,63 +83,9 @@ export default class BonecoW400Device extends Homey.Device {
     this.schedulePoll(1000);
   }
 
-  /** Called by the driver when a repair failed: go back to normal polling with the old key. */
-  async resumeAfterFailedRepair(): Promise<void> {
-    this.schedulePoll(1000);
-  }
-
-  /** Called by the driver before pairing again, so the W400 is free for the pairing connection. */
-  async releaseConnection(): Promise<void> {
-    this.stopPolling();
-    await this.connection.dispose().catch(this.error.bind(this));
-    this.connection = new BonecoConnection(
-      this.homey.ble as unknown as BleManagerLike,
-      this.getData().id,
-      this.log.bind(this),
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // Public operations (capability listeners and flow actions)
-  // -------------------------------------------------------------------------
-
-  /** Apply user changes; answers within RESPONSE_LIMIT_MS, finishes in the background if needed. */
-  async applyChanges(changes: RequestedChanges): Promise<void> {
-    await this.respondWithinLimit('Change', this.writeChanges(changes));
-  }
-
-  async resetReminder(reminder: 'cleaning' | 'iss'): Promise<void> {
-    await this.respondWithinLimit('Reminder reset', this.writeReminderReset(reminder));
-  }
-
-  /**
-   * Wait for the operation up to RESPONSE_LIMIT_MS. Errors within that time are passed on (Homey shows
-   * them); after it the operation continues, and a later failure is logged and corrected by a quick poll.
-   */
-  private async respondWithinLimit(description: string, operation: Promise<void>): Promise<void> {
-    let finished = false;
-    const tracked = operation.finally(() => {
-      finished = true;
-    });
-    const limit = new Promise<void>((resolve) => this.homey.setTimeout(resolve, RESPONSE_LIMIT_MS));
-    await Promise.race([tracked, limit]);
-    if (!finished) {
-      this.log(`${description} is taking longer than ${RESPONSE_LIMIT_MS} ms; continuing in the background`);
-      tracked.catch((error) => {
-        this.error(`${description} failed in the background:`, error instanceof Error ? error.message : error);
-        this.schedulePoll(RETRY_AFTER_FAILURE_MS);
-      });
-    }
-  }
-
   // -------------------------------------------------------------------------
   // Polling
   // -------------------------------------------------------------------------
-
-  private async shutDown(): Promise<void> {
-    this.stopPolling();
-    await this.connection?.dispose().catch(this.error.bind(this));
-  }
 
   private stopPolling(): void {
     this.stopped = true;
@@ -176,7 +111,7 @@ export default class BonecoW400Device extends Homey.Device {
   }
 
   /**
-   * Run the work on an authenticated connection, then read state + info and update capabilities.
+   * Connect, run the work, read state + info, update capabilities, disconnect.
    * Tracks failures and availability.
    */
   private async withDevice(work: (session: ConnectedSession) => Promise<void>): Promise<void> {
@@ -207,13 +142,13 @@ export default class BonecoW400Device extends Homey.Device {
   // Writing
   // -------------------------------------------------------------------------
 
-  /** Read the current state, change it, write it back; withDevice then re-reads it. */
-  private async writeChanges(changes: RequestedChanges): Promise<void> {
+  /** Apply user changes: read the current state, change it, write it back, re-read. */
+  async applyChanges(changes: RequestedChanges): Promise<void> {
     await this.withDevice(async (session) => {
       const state = await session.readState();
       if (changes.onoff !== undefined) state.enabled = changes.onoff;
       if (changes.locked !== undefined) state.locked = changes.locked;
-      if (changes.target_humidity !== undefined) state.setTargetHumidity(changes.target_humidity * 100);
+      if (changes.boneco_target_humidity !== undefined) state.setTargetHumidity(changes.boneco_target_humidity);
       if (changes.boneco_mode !== undefined) state.modeStatus = modeStatusFromId(changes.boneco_mode);
       // Fan level last: the W400 (and pyboneco) switch to Normal mode when a fan level is set.
       if (changes.boneco_fan_level !== undefined) state.setFanLevel(changes.boneco_fan_level);
@@ -222,7 +157,7 @@ export default class BonecoW400Device extends Homey.Device {
     });
   }
 
-  private async writeReminderReset(reminder: 'cleaning' | 'iss'): Promise<void> {
+  async resetReminder(reminder: 'cleaning' | 'iss'): Promise<void> {
     await this.withDevice(async (session) => {
       const state = await session.readState();
       if (reminder === 'cleaning') state.resetCleanReminder();
@@ -243,13 +178,14 @@ export default class BonecoW400Device extends Homey.Device {
   private async updateFromDevice(state: DeviceState, info: DeviceInfo): Promise<void> {
     const previousNoWater = this.getCapabilityValue('boneco_alarm_no_water');
     const previousCleaning = this.getCapabilityValue('boneco_alarm_cleaning');
+    const previousTarget = this.getCapabilityValue('boneco_target_humidity');
     const previousMode = this.getCapabilityValue('boneco_mode');
 
     const mode = MODE_IDS[state.modeStatus];
     const daysUntilCleaning = DeviceState.daysUntil(state.reminderCleanTimestamp);
 
     await this.setValue('onoff', state.enabled);
-    await this.setValue('target_humidity', state.targetHumidity / 100);
+    await this.setValue('boneco_target_humidity', state.targetHumidity);
     await this.setValue('boneco_mode', mode);
     await this.setValue('boneco_fan_level', state.fanLevel >= 1 ? state.fanLevel : null);
     await this.setValue('locked', state.locked);
@@ -261,13 +197,15 @@ export default class BonecoW400Device extends Homey.Device {
     await this.setValue('boneco_days_until_cleaning', daysUntilCleaning);
 
     // Flow triggers on transitions only (not on the first read after start-up).
-    // target_humidity_changed is Homey's own capability trigger.
     if (previousNoWater === false && info.noWater) {
       await this.trigger('water_tank_empty');
     } else if (previousNoWater === true && !info.noWater) {
       await this.trigger('water_tank_refilled');
     }
     if (previousCleaning === false && state.cleaningNeeded) await this.trigger('cleaning_needed');
+    if (previousTarget !== null && previousTarget !== state.targetHumidity) {
+      await this.trigger('target_humidity_changed', { target_humidity: state.targetHumidity });
+    }
     if (previousMode !== null && previousMode !== mode) await this.trigger('mode_changed', { mode });
 
     await this.updateInfoSettings(info);

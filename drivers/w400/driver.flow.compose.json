@@ -2,95 +2,49 @@
   "triggers": [
     {
       "id": "water_tank_empty",
-      "title": {
-        "en": "The water tank became empty",
-        "nl": "De watertank is leeg geraakt"
-      }
+      "title": { "en": "The water tank became empty", "nl": "De watertank is leeg geraakt" }
     },
     {
       "id": "water_tank_refilled",
-      "title": {
-        "en": "The water tank was refilled",
-        "nl": "De watertank is bijgevuld"
-      }
+      "title": { "en": "The water tank was refilled", "nl": "De watertank is bijgevuld" }
     },
     {
       "id": "cleaning_needed",
-      "title": {
-        "en": "Cleaning became due",
-        "nl": "Reinigen is nodig geworden"
-      }
+      "title": { "en": "Cleaning became due", "nl": "Reinigen is nodig geworden" }
+    },
+    {
+      "id": "target_humidity_changed",
+      "title": { "en": "The target humidity changed", "nl": "De gewenste luchtvochtigheid is veranderd" },
+      "tokens": [
+        { "name": "target_humidity", "type": "number", "title": { "en": "Target humidity", "nl": "Gewenste luchtvochtigheid" }, "example": 50 }
+      ]
     },
     {
       "id": "mode_changed",
-      "title": {
-        "en": "The mode changed",
-        "nl": "De modus is veranderd"
-      },
+      "title": { "en": "The mode changed", "nl": "De modus is veranderd" },
       "tokens": [
-        {
-          "name": "mode",
-          "type": "string",
-          "title": {
-            "en": "Mode",
-            "nl": "Modus"
-          },
-          "example": "auto"
-        }
+        { "name": "mode", "type": "string", "title": { "en": "Mode", "nl": "Modus" }, "example": "auto" }
       ]
     }
   ],
   "conditions": [
     {
       "id": "water_tank_is_empty",
-      "title": {
-        "en": "The water tank !{{is|is not}} empty",
-        "nl": "De watertank !{{is|is niet}} leeg"
-      }
+      "title": { "en": "The water tank !{{is|is not}} empty", "nl": "De watertank !{{is|is niet}} leeg" }
     },
     {
       "id": "mode_is",
-      "title": {
-        "en": "The mode !{{is|is not}}",
-        "nl": "De modus !{{is|is niet}}"
-      },
-      "titleFormatted": {
-        "en": "The mode !{{is|is not}} [[mode]]",
-        "nl": "De modus !{{is|is niet}} [[mode]]"
-      },
+      "title": { "en": "The mode !{{is|is not}}", "nl": "De modus !{{is|is niet}}" },
+      "titleFormatted": { "en": "The mode !{{is|is not}} [[mode]]", "nl": "De modus !{{is|is niet}} [[mode]]" },
       "args": [
         {
           "name": "mode",
           "type": "dropdown",
           "values": [
-            {
-              "id": "normal",
-              "label": {
-                "en": "Normal",
-                "nl": "Normaal"
-              }
-            },
-            {
-              "id": "auto",
-              "label": {
-                "en": "Auto",
-                "nl": "Automatisch"
-              }
-            },
-            {
-              "id": "sleep",
-              "label": {
-                "en": "Sleep",
-                "nl": "Slaap"
-              }
-            },
-            {
-              "id": "baby",
-              "label": {
-                "en": "Baby",
-                "nl": "Baby"
-              }
-            }
+            { "id": "normal", "label": { "en": "Normal", "nl": "Normaal" } },
+            { "id": "auto", "label": { "en": "Auto", "nl": "Automatisch" } },
+            { "id": "sleep", "label": { "en": "Sleep", "nl": "Slaap" } },
+            { "id": "baby", "label": { "en": "Baby", "nl": "Baby" } }
           ]
         }
       ]
@@ -98,92 +52,46 @@
   ],
   "actions": [
     {
+      "id": "set_target_humidity",
+      "title": { "en": "Set target humidity", "nl": "Gewenste luchtvochtigheid instellen" },
+      "titleFormatted": { "en": "Set target humidity to [[humidity]] %", "nl": "Gewenste luchtvochtigheid instellen op [[humidity]] %" },
+      "args": [
+        { "name": "humidity", "type": "number", "min": 30, "max": 70, "step": 5, "placeholder": { "en": "50" } }
+      ]
+    },
+    {
       "id": "set_mode",
-      "title": {
-        "en": "Set mode",
-        "nl": "Modus instellen"
-      },
-      "titleFormatted": {
-        "en": "Set mode to [[mode]]",
-        "nl": "Modus instellen op [[mode]]"
-      },
+      "title": { "en": "Set mode", "nl": "Modus instellen" },
+      "titleFormatted": { "en": "Set mode to [[mode]]", "nl": "Modus instellen op [[mode]]" },
       "args": [
         {
           "name": "mode",
           "type": "dropdown",
           "values": [
-            {
-              "id": "normal",
-              "label": {
-                "en": "Normal",
-                "nl": "Normaal"
-              }
-            },
-            {
-              "id": "auto",
-              "label": {
-                "en": "Auto",
-                "nl": "Automatisch"
-              }
-            },
-            {
-              "id": "sleep",
-              "label": {
-                "en": "Sleep",
-                "nl": "Slaap"
-              }
-            },
-            {
-              "id": "baby",
-              "label": {
-                "en": "Baby",
-                "nl": "Baby"
-              }
-            }
+            { "id": "normal", "label": { "en": "Normal", "nl": "Normaal" } },
+            { "id": "auto", "label": { "en": "Auto", "nl": "Automatisch" } },
+            { "id": "sleep", "label": { "en": "Sleep", "nl": "Slaap" } },
+            { "id": "baby", "label": { "en": "Baby", "nl": "Baby" } }
           ]
         }
       ]
     },
     {
       "id": "set_fan_level",
-      "title": {
-        "en": "Set fan level",
-        "nl": "Ventilatorstand instellen"
-      },
-      "titleFormatted": {
-        "en": "Set fan level to [[level]]",
-        "nl": "Ventilatorstand instellen op [[level]]"
-      },
-      "hint": {
-        "en": "Switches the mode to Normal, as the W400 does itself.",
-        "nl": "Zet de modus op Normaal, net als de W400 zelf doet."
-      },
+      "title": { "en": "Set fan level", "nl": "Ventilatorstand instellen" },
+      "titleFormatted": { "en": "Set fan level to [[level]]", "nl": "Ventilatorstand instellen op [[level]]" },
+      "hint": { "en": "Switches the mode to Normal, as the W400 does itself.", "nl": "Zet de modus op Normaal, net als de W400 zelf doet." },
       "args": [
-        {
-          "name": "level",
-          "type": "number",
-          "min": 1,
-          "max": 6,
-          "step": 1,
-          "placeholder": {
-            "en": "3"
-          }
-        }
+        { "name": "level", "type": "number", "min": 1, "max": 6, "step": 1, "placeholder": { "en": "3" } }
       ]
     },
     {
       "id": "reset_cleaning_reminder",
-      "title": {
-        "en": "Reset the cleaning reminder (14 days)",
-        "nl": "Reinigingsherinnering resetten (14 dagen)"
-      }
+      "title": { "en": "Reset the cleaning reminder (14 days)", "nl": "Reinigingsherinnering resetten (14 dagen)" }
     },
     {
       "id": "reset_iss_reminder",
-      "title": {
-        "en": "Reset the Ionic Silver Stick reminder (1 year)",
-        "nl": "Ionic Silver Stick-herinnering resetten (1 jaar)"
-      }
+      "title": { "en": "Reset the Ionic Silver Stick reminder (1 year)", "nl": "Ionic Silver Stick-herinnering resetten (1 jaar)" }
     }
   ]
 }

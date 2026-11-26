@@ -5,10 +5,8 @@
     margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; }
   .boneco-device.selected { border-color: #00A0DC; background: #e6f6fc; }
   .boneco-device small { color: #777; }
-  .boneco-status { margin: 16px 0; padding: 12px; border-radius: 8px; background: #f4f4f4; line-height: 1.5; }
-  .boneco-status.action { background: #e6f6fc; font-weight: bold; }
+  .boneco-status { margin: 16px 0; padding: 12px; border-radius: 8px; background: #f4f4f4; }
   .boneco-status.error { background: #fde8e8; color: #9b1c1c; }
-  .boneco-status small { display: block; font-weight: normal; color: #777; margin-top: 4px; }
   .boneco-hidden { display: none; }
 </style>
 
@@ -16,9 +14,8 @@
   <p data-i18n="pair.intro"></p>
   <ol>
     <li data-i18n="pair.step_close_app"></li>
-    <li data-i18n="pair.step_select"></li>
     <li data-i18n="pair.step_pairing_mode"></li>
-    <li data-i18n="pair.step_confirm"></li>
+    <li data-i18n="pair.step_select"></li>
   </ol>
 
   <button id="search-button" class="homey-button-secondary-full" data-i18n="pair.search"></button>
@@ -30,7 +27,6 @@
 
 <script type="application/javascript">
   (function () {
-    var ACTION_STATUSES = ['waiting_for_pairing_mode', 'press_button', 'retry_pairing_mode'];
     var selectedDevice = null;
     var busy = false;
     var searchButton = document.getElementById('search-button');
@@ -38,22 +34,16 @@
     var deviceList = document.getElementById('device-list');
     var statusBox = document.getElementById('status');
 
-    function showStatus(textKey, kind, detail) {
+    function showStatus(textKey, isError, extra) {
       statusBox.classList.remove('boneco-hidden');
-      statusBox.classList.toggle('error', kind === 'error');
-      statusBox.classList.toggle('action', kind === 'action');
-      statusBox.textContent = Homey.__(textKey);
-      if (detail) {
-        var detailLine = document.createElement('small');
-        detailLine.textContent = detail;
-        statusBox.appendChild(detailLine);
-      }
+      statusBox.classList.toggle('error', !!isError);
+      statusBox.textContent = Homey.__(textKey) + (extra ? ' ' + extra : '');
     }
 
     function renderDevices(devices) {
       deviceList.innerHTML = '';
       if (devices.length === 0) {
-        showStatus('pair.none_found', 'error');
+        showStatus('pair.none_found', true);
         return;
       }
       statusBox.classList.add('boneco-hidden');
@@ -78,7 +68,7 @@
       if (devices.length === 1) deviceList.children[0].click();
     }
 
-    function search() {
+    searchButton.addEventListener('click', function () {
       if (busy) return;
       busy = true;
       selectedDevice = null;
@@ -90,24 +80,18 @@
         renderDevices(devices);
       }).catch(function (error) {
         busy = false;
-        showStatus('pair.failed', 'error', error.message || String(error));
+        showStatus('pair.failed', true, error.message || error);
       });
-    }
-
-    Homey.on('pairing_status', function (message) {
-      var status = message && message.status ? message.status : message;
-      var kind = ACTION_STATUSES.indexOf(status) >= 0 ? 'action' : undefined;
-      showStatus('pair.status_' + status, kind, message && message.detail);
     });
 
-    searchButton.addEventListener('click', search);
+    Homey.on('pairing_status', function (status) {
+      showStatus('pair.status_' + status);
+    });
 
     pairButton.addEventListener('click', function () {
       if (busy || !selectedDevice) return;
       busy = true;
       pairButton.classList.add('boneco-hidden');
-      searchButton.classList.add('boneco-hidden');
-      showStatus('pair.status_checking');
       Homey.emit('start_pairing', selectedDevice).then(function (result) {
         if (result && result.repaired) {
           showStatus('pair.repaired');
@@ -121,12 +105,11 @@
       }).catch(function (error) {
         busy = false;
         pairButton.classList.remove('boneco-hidden');
-        searchButton.classList.remove('boneco-hidden');
-        showStatus('pair.failed', 'error', error.message || String(error));
+        showStatus('pair.failed', true, error.message || error);
       });
     });
 
     if (typeof Homey.ready === 'function') Homey.ready();
-    search();
+    searchButton.click();
   })();
 </script>
