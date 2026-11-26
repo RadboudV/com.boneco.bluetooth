@@ -13,7 +13,9 @@ import {
   AuthSession, AuthState, BluetoothModuleInfo, DeviceInfo, DeviceState,
   parseAdvertisement, parseDeviceInfo, parseDeviceName, parseTextCharacteristic, AdvertisementData,
 } from './protocol';
-import { AuthCharacteristics, DataCharacteristics, GattAccess } from './gatt';
+import {
+  AuthCharacteristics, DataCharacteristics, GattAccess, KnownCharacteristics,
+} from './gatt';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
 // ManagerBLE, BleAdvertisement, BlePeripheral, BleService, BleCharacteristic).
@@ -91,6 +93,8 @@ export interface ConnectionTimings {
   findTimeoutMs: number;
   /** How long to wait for the nonce after subscribing to the auth characteristic. */
   nonceTimeoutMs: number;
+  /** Shorter nonce timeout when the login characteristics come from an earlier connection. */
+  knownCharacteristicsNonceTimeoutMs: number;
   /** Login timeout once the nonce is there (normal connect). */
   loginTimeoutMs: number;
   /** Pairing timeout, including the wait for the button press. */
@@ -102,6 +106,10 @@ export interface ConnectionTimings {
 }
 
 const MAX_RECORDED_EVENTS = 25;
+/** Homey's discover() may run longer than the requested scan time. */
+const SCAN_MARGIN_MS = 15_000;
+/** After a failed signal scan, try again after this long. */
+const SIGNAL_RETRY_MS = 60_000;
 
 export const DEFAULT_TIMINGS: ConnectionTimings = {
   stepTimeoutMs: 8_000,
@@ -109,6 +117,7 @@ export const DEFAULT_TIMINGS: ConnectionTimings = {
   signalRefreshMs: 5 * 60_000,
   findTimeoutMs: 10_000,
   nonceTimeoutMs: 6_000,
+  knownCharacteristicsNonceTimeoutMs: 2_000,
   loginTimeoutMs: 8_000,
   pairingTimeoutMs: 90_000,
   idleDisconnectMs: 15_000,
@@ -221,12 +230,18 @@ export class BonecoConnection {
 
   /** Fresh scan for this W400 (used while waiting for pairing mode). */
   async scanForDevice(scanMs = 3_000): Promise<AdvertisementData | undefined> {
-    const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + 5_000, 'Bluetooth scan');
+    const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Bluetooth scan');
     const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
     if (!advertisement) return undefined;
-    this.cachedAdvertisement = advertisement;
+    this.noteAdvertisement(advertisement);
     return parseAdvertisement(advertisement.manufacturerData);
   }
+
+  /**
+   * Characteristics found on an earlier connection. Homey takes about 4 s to discover the first
+   * service on every connection, close to the W400's 5 s login window; reusing these skips that.
+   */
+  private readonly knownCharacteristics = new KnownCharacteristics();
 
   /** Last signal strength from a scan, in dBm; null until a scan found the W400 with a usable value. */
   private lastSignalStrength: number | null = null;
@@ -244,13 +259,13 @@ export class BonecoConnection {
         return this.lastSignalStrength;
       }
       this.lastSignalScanAt = Date.now();
+      let found = false;
       try {
-        const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + 5_000, 'Signal scan');
+        const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Signal scan');
         const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
         if (advertisement) {
-          this.cachedAdvertisement = advertisement;
-          const dbm = toDbm(advertisement.rssi);
-          if (dbm !== null) this.lastSignalStrength = dbm;
+          found = true;
+          this.noteAdvertisement(advertisement);
           this.log(`Signal scan: rssi ${advertisement.rssi}`);
         } else {
           this.log('Signal scan: W400 not seen');
@@ -258,8 +273,17 @@ export class BonecoConnection {
       } catch (error) {
         this.log('Signal scan failed:', errorMessage(error));
       }
+      // Try again in a minute instead of waiting the whole refresh interval.
+      if (!found) this.lastSignalScanAt = Date.now() - this.timings.signalRefreshMs + SIGNAL_RETRY_MS;
       return this.lastSignalStrength;
     });
+  }
+
+  /** Remember an advertisement of this W400, and its signal strength when Homey reports one (0 = unknown). */
+  private noteAdvertisement(advertisement: BleAdvertisementLike): void {
+    this.cachedAdvertisement = advertisement;
+    const dbm = toDbm(advertisement.rssi);
+    if (dbm !== null) this.lastSignalStrength = dbm;
   }
 
   /** Manufacturer data of the most recent advertisement seen for this W400. */
@@ -381,10 +405,19 @@ export class BonecoConnection {
         try {
           // Login first: the W400 drops a connection that has not logged in within about 5 s.
           const startedAt = Date.now();
-          await this.authorize(await gatt.authCharacteristics(), new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
+          const authCharacteristics = await gatt.authCharacteristics();
+          // With known characteristics the nonce comes within about 0.2 s; if it does not, they are
+          // stale, and waiting longer would only use up the W400's login window.
+          const nonceTimeoutMs = gatt.usedKnownCharacteristics ? this.timings.knownCharacteristicsNonceTimeoutMs : undefined;
+          await this.authorize(authCharacteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs,
+            undefined, nonceTimeoutMs);
           this.log(`Logged in after ${Date.now() - startedAt} ms`);
           data = await gatt.dataCharacteristics();
         } catch (error) {
+          if (gatt.usedKnownCharacteristics) {
+            this.log('Login with the previous characteristics failed; discovering again next time');
+            this.knownCharacteristics.clear();
+          }
           await this.disconnectPeripheral(peripheral);
           throw error;
         }
@@ -434,16 +467,19 @@ export class BonecoConnection {
     if (this.cachedAdvertisement) return this.cachedAdvertisement;
     const findTimeoutMs = this.timings.findTimeoutMs;
     try {
-      return await withTimeout(this.ble.find(this.peripheralUuid, findTimeoutMs), findTimeoutMs + 5_000, 'Finding the W400');
+      const found = await withTimeout(this.ble.find(this.peripheralUuid, findTimeoutMs), findTimeoutMs + 5_000, 'Finding the W400');
+      this.noteAdvertisement(found);
+      return found;
     } catch (findError) {
       this.log('find() did not return the W400, trying a full scan:', errorMessage(findError));
       const advertisements = await withTimeout(
-        this.ble.discover(undefined, findTimeoutMs), findTimeoutMs + 5_000, 'Bluetooth scan',
+        this.ble.discover(undefined, findTimeoutMs), findTimeoutMs + SCAN_MARGIN_MS, 'Bluetooth scan',
       );
       const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
       if (!advertisement) {
         throw new Error('The W400 is not in Bluetooth range of Homey (Peripheral Not Found)');
       }
+      this.noteAdvertisement(advertisement);
       return advertisement;
     }
   }
@@ -461,7 +497,10 @@ export class BonecoConnection {
     }
     this.cachedAdvertisement = advertisement;
     this.log('Connected');
-    return { peripheral, gatt: new GattAccess(peripheral, this.timings.stepTimeoutMs, this.log, withTimeout) };
+    return {
+      peripheral,
+      gatt: new GattAccess(peripheral, this.timings.stepTimeoutMs, this.log, withTimeout, this.knownCharacteristics),
+    };
   }
 
 
@@ -500,6 +539,7 @@ export class BonecoConnection {
     authSession: AuthSession,
     timeoutMs: number,
     pairingCallbacks?: PairingCallbacks,
+    nonceTimeoutMs = this.timings.nonceTimeoutMs,
   ): Promise<void> {
     const step = this.timings.stepTimeoutMs;
     const pendingStates: AuthState[] = [];
@@ -513,7 +553,7 @@ export class BonecoConnection {
     const nextState = async (): Promise<AuthState> => {
       while (pendingStates.length === 0) {
         const waitingForNonce = authSession.state === AuthState.WaitingForNonce;
-        const deadline = startedAt + (waitingForNonce ? this.timings.nonceTimeoutMs : timeoutMs);
+        const deadline = startedAt + (waitingForNonce ? nonceTimeoutMs : timeoutMs);
         const remaining = deadline - Date.now();
         if (remaining <= 0) {
           throw new TimeoutError(waitingForNonce

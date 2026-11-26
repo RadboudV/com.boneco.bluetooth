@@ -27,21 +27,55 @@ export type ModuleInfoCharacteristics = Partial<Record<keyof BluetoothModuleInfo
 
 const DEVICE_INFORMATION_SERVICE = '180a';
 
+/**
+ * Characteristics remembered across connections of one W400 (by normalised UUID).
+ * Cleared when using them failed, so the next connection discovers again.
+ */
+export class KnownCharacteristics {
+  private readonly byUuid = new Map<string, BleCharacteristicLike>();
+
+  get(uuid: string): BleCharacteristicLike | undefined {
+    return this.byUuid.get(normalizeUuid(uuid));
+  }
+
+  hasAll(uuids: string[]): boolean {
+    return uuids.every((uuid) => this.byUuid.has(normalizeUuid(uuid)));
+  }
+
+  remember(characteristic: BleCharacteristicLike): void {
+    this.byUuid.set(normalizeUuid(characteristic.uuid), characteristic);
+  }
+
+  clear(): void {
+    this.byUuid.clear();
+  }
+
+  get size(): number {
+    return this.byUuid.size;
+  }
+}
+
 export class GattAccess {
-  /** Characteristics found so far, by normalised UUID. */
-  private readonly characteristics = new Map<string, BleCharacteristicLike>();
   private readonly discoveredServices = new Set<string>();
   private fullDiscoveryDone = false;
+  /** True when the login characteristics came from an earlier connection (no discovery). */
+  usedKnownCharacteristics = false;
 
   constructor(
     private readonly peripheral: BlePeripheralLike,
     private readonly stepTimeoutMs: number,
     private readonly log: Logger,
     private readonly withTimeout: <T>(promise: Promise<T>, timeoutMs: number, what: string) => Promise<T>,
+    private readonly characteristics: KnownCharacteristics = new KnownCharacteristics(),
   ) {}
 
   async authCharacteristics(): Promise<AuthCharacteristics> {
-    await this.discoverService(UUIDS.serviceAppAuth);
+    if (this.characteristics.hasAll([UUIDS.characteristicAuth, UUIDS.characteristicAuthAndService])) {
+      this.usedKnownCharacteristics = true;
+      this.log('Using the login characteristics of the previous connection');
+    } else {
+      await this.discoverService(UUIDS.serviceAppAuth);
+    }
     return {
       auth: this.require(UUIDS.characteristicAuth),
       authAndService: this.require(UUIDS.characteristicAuthAndService),
@@ -49,7 +83,8 @@ export class GattAccess {
   }
 
   async dataCharacteristics(): Promise<DataCharacteristics> {
-    await this.discoverService(UUIDS.serviceDeviceState);
+    const dataUuids = [UUIDS.characteristicDeviceState, UUIDS.characteristicDeviceInfo, UUIDS.characteristicDeviceName];
+    if (!this.characteristics.hasAll(dataUuids)) await this.discoverService(UUIDS.serviceDeviceState);
     return {
       state: this.require(UUIDS.characteristicDeviceState),
       info: this.require(UUIDS.characteristicDeviceInfo),
@@ -73,7 +108,7 @@ export class GattAccess {
   }
 
   private require(uuid: string): BleCharacteristicLike {
-    const characteristic = this.characteristics.get(normalizeUuid(uuid));
+    const characteristic = this.characteristics.get(uuid);
     if (!characteristic) throw new Error(`Characteristic ${uuid} not found; is this a W400 (non-SMART)?`);
     return characteristic;
   }
@@ -118,7 +153,7 @@ export class GattAccess {
 
   private remember(characteristics: BleCharacteristicLike[]): void {
     for (const characteristic of characteristics) {
-      this.characteristics.set(normalizeUuid(characteristic.uuid), characteristic);
+      this.characteristics.remember(characteristic);
     }
   }
 }
