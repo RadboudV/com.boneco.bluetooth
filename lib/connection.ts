@@ -34,6 +34,9 @@ export interface BlePeripheralLike {
   discoverAllServicesAndCharacteristics(): Promise<BleServiceLike[]>;
   disconnect(): Promise<void>;
   once?(event: 'disconnect', listener: () => void): unknown;
+  /** Signal strength of the open connection in dBm (Homey BlePeripheral). */
+  rssi?: number;
+  updateRssi?(): Promise<number>;
 }
 
 export interface BleAdvertisementLike {
@@ -63,6 +66,11 @@ export interface ConnectedSession {
   readRawInfo(): Promise<Buffer>;
   /** Versions from the standard Device Information Service; fields the W400 does not offer are left out. */
   readBluetoothModuleInfo(): Promise<BluetoothModuleInfo>;
+  /**
+   * Signal strength in dBm: measured on the open connection when Homey supports that,
+   * otherwise taken from the last advertisement. Null when unknown.
+   */
+  readSignalStrength(): Promise<number | null>;
 }
 
 export interface PairingCallbacks {
@@ -224,7 +232,7 @@ export class BonecoConnection {
       try {
         const authSession = new AuthSession();
         await this.authorize(characteristics, authSession, this.timings.pairingTimeoutMs, callbacks);
-        const session = this.createSession(characteristics);
+        const session = this.createSession(characteristics, peripheral);
         const name = await session.readName();
         const info = await session.readInfo();
         return { deviceKeyHex: authSession.deviceKeyHex, name, info };
@@ -279,7 +287,7 @@ export class BonecoConnection {
         const connection: OpenConnection = {
           peripheral,
           characteristics,
-          session: this.createSession(characteristics),
+          session: this.createSession(characteristics, peripheral),
           deviceKeyHex,
           dropped: false,
         };
@@ -357,7 +365,7 @@ export class BonecoConnection {
     };
   }
 
-  private createSession(characteristics: Characteristics): ConnectedSession {
+  private createSession(characteristics: Characteristics, peripheral: BlePeripheralLike): ConnectedSession {
     const step = this.timings.stepTimeoutMs;
     const read = (characteristic: BleCharacteristicLike, what: string) => withTimeout(characteristic.read(), step, what);
     return {
@@ -369,6 +377,20 @@ export class BonecoConnection {
       },
       readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
       readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
+      readSignalStrength: async () => {
+        const isValid = (value: unknown): value is number => typeof value === 'number' && value < 0 && value > -127;
+        if (typeof peripheral.updateRssi === 'function') {
+          try {
+            const measured = await withTimeout(peripheral.updateRssi(), step, 'Reading the signal strength');
+            if (isValid(measured)) return measured;
+          } catch (error) {
+            this.log('Could not read the signal strength:', errorMessage(error));
+          }
+        }
+        if (isValid(peripheral.rssi)) return peripheral.rssi;
+        const advertised = this.cachedAdvertisement?.rssi;
+        return isValid(advertised) ? advertised : null;
+      },
       readBluetoothModuleInfo: async () => {
         const result: BluetoothModuleInfo = {};
         for (const [field, characteristic] of Object.entries(characteristics.moduleInfo)) {

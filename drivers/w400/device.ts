@@ -26,6 +26,7 @@ const CAPABILITIES = [
   'boneco_alarm_cleaning',
   'boneco_alarm_iss',
   'boneco_days_until_cleaning',
+  'measure_signal_strength',
 ];
 
 /** Capabilities of earlier versions that are removed on start-up. */
@@ -192,6 +193,7 @@ export default class BonecoW400Device extends Homey.Device {
           this.log(`state=${rawState.toString('hex')} info=${rawInfo.toString('hex')}`);
         }
         await this.updateFromDevice(new DeviceState(rawState), await session.readInfo());
+        await this.setValue('measure_signal_strength', await session.readSignalStrength());
         if (!this.moduleInfoRead) {
           await this.updateModuleInfoSettings(await session.readBluetoothModuleInfo());
           this.moduleInfoRead = true;

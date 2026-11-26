@@ -22,7 +22,8 @@
     "boneco_alarm_no_water",
     "boneco_alarm_cleaning",
     "boneco_alarm_iss",
-    "boneco_days_until_cleaning"
+    "boneco_days_until_cleaning",
+    "measure_signal_strength"
   ],
   "capabilitiesOptions": {
     "target_humidity": {
@@ -38,6 +39,16 @@
         "nl": "Kinderslot"
       },
       "insights": false
+    },
+    "measure_signal_strength": {
+      "title": {
+        "en": "Bluetooth signal",
+        "nl": "Bluetooth-signaal"
+      },
+      "units": {
+        "en": "dBm"
+      },
+      "decimals": 0
     }
   },
   "images": {

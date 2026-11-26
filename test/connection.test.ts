@@ -70,6 +70,8 @@ class FakeW400 {
   silentConnections = 0;
   connections = 0;
   disconnects = 0;
+  /** Signal strength reported by the fake peripheral; undefined = Homey without updateRssi(). */
+  connectionRssi: number | undefined = -63;
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
   readonly authAndService = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicAuthAndService));
   readonly state = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceState));
@@ -140,6 +142,7 @@ class FakeW400 {
       uuid: 'peripheral-1',
       address: 'aa:bb:cc:dd:ee:ff',
       localName: 'W400',
+      rssi: -71,
       manufacturerData: Buffer.alloc(0),
       connect: async () => {
         this.connections++;
@@ -149,6 +152,7 @@ class FakeW400 {
           discoverAllServicesAndCharacteristics: async () => services,
           disconnect: async () => { this.disconnects++; },
           once: (_event: 'disconnect', listener: () => void) => { this.disconnectListener = listener; },
+          updateRssi: this.connectionRssi === undefined ? undefined : async () => this.connectionRssi as number,
         };
       },
     };
@@ -221,6 +225,7 @@ async function main(): Promise<void> {
   await connection.run(key, async (session) => session.readState());
   assert.equal(fake.connections - connectionsBefore, 1, 'three operations share one connection');
   assert.equal(connection.lastAdvertisementData?.softwareVersion, '1.234');
+  assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -63);
   assert.equal(connection.isConnected, true);
   ok('login, write, and keep-alive reuse of the connection');
 
@@ -261,6 +266,11 @@ async function main(): Promise<void> {
 
   await assert.rejects(connection.run('00'.repeat(16), async () => undefined), AuthRejectedError);
   ok('wrong key is rejected without retry');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.connectionRssi = undefined;
+  assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -71);
+  ok('signal strength falls back to the advertisement RSSI');
 
   await Promise.all([
     connection.run(key, async (session) => session.readState()),
