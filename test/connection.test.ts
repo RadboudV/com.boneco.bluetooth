@@ -17,7 +17,6 @@ const FAST_TIMINGS = {
   stepTimeoutMs: 300,
   findTimeoutMs: 300,
   nonceTimeoutMs: 200,
-  knownCharacteristicsNonceTimeoutMs: 100,
   loginTimeoutMs: 500,
   pairingTimeoutMs: 1_000,
   idleDisconnectMs: 150,
@@ -301,6 +300,11 @@ async function main(): Promise<void> {
   ok('retries once when the W400 sends no nonce');
 
   await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.silentConnections = 2;
+  assert.equal((await connection.run(key, async (session) => session.readInfo())).humidity, 41);
+  ok('succeeds on the third connection attempt');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
   fake.silentConnections = 5;
   await assert.rejects(connection.run(key, async () => undefined), /no nonce/);
   fake.silentConnections = 0;
@@ -354,34 +358,12 @@ async function main(): Promise<void> {
   await targetedConnection.dispose();
   ok('login-first targeted discovery stays inside the W400 login window');
 
-  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  const reuseLog: string[] = [];
-  const reuseConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => reuseLog.push(args.join(' ')), FAST_TIMINGS);
-  await reuseConnection.run(key, async (session) => session.readState());
-  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  reuseLog.length = 0;
-  await reuseConnection.run(key, async (session) => session.readState());
-  assert.ok(reuseLog.includes('Using the login characteristics of the previous connection'));
-  assert.ok(!reuseLog.some((line) => line.startsWith('Service ')), 'no discovery on the second connection');
-  ok('the second connection reuses the characteristics and skips discovery');
-
-  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  reuseLog.length = 0;
-  fake.silentConnections = 1;
-  await reuseConnection.run(key, async (session) => session.readState());
-  assert.ok(reuseLog.includes('Login with the previous characteristics failed; discovering again next time'));
-  assert.ok(reuseLog.some((line) => line.startsWith('Service fdce1236')), 'the retry discovers again');
-  await reuseConnection.dispose();
-  ok('stale characteristics: short nonce wait, then a fresh discovery on the retry');
 
   fake.targetedDiscovery = false;
   const slowLog: string[] = [];
   const slowConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => slowLog.push(args.join(' ')), FAST_TIMINGS);
-  assert.equal((await slowConnection.run(key, async (session) => session.readInfo())).humidity, 41);
-  assert.ok(slowLog.some((line) => /^Connection attempt 1 failed: .*Peripheral Not Found/.test(line)),
-    'slow full discovery misses the login window (the real-world failure)');
-  assert.ok(slowLog.includes('Using the login characteristics of the previous connection'),
-    'the retry logs in at once with the characteristics found by the failed attempt');
+  await assert.rejects(slowConnection.run(key, async () => undefined), /Peripheral Not Found/);
+  assert.equal(slowLog.filter((line) => /^Connection attempt \d of 3 failed/.test(line)).length, 3, 'three attempts');
   await slowConnection.dispose();
   fake.loginWindowMs = undefined;
   const fallbackConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
@@ -390,7 +372,7 @@ async function main(): Promise<void> {
   await fallbackConnection.dispose();
   fake.targetedDiscovery = true;
   fake.fullDiscoveryMs = 0;
-  ok('slow discovery misses the window once; the retry reuses what it found and logs in');
+  ok('slow full discovery misses the window on all three attempts (the real-world failure); fallback works without the window');
 
   // A fresh connection object has no cached advertisement, like after an app restart.
   fake.findFails = true;

@@ -28,10 +28,11 @@ export type ModuleInfoCharacteristics = Partial<Record<keyof BluetoothModuleInfo
 const DEVICE_INFORMATION_SERVICE = '180a';
 
 /**
- * Characteristics remembered across connections of one W400 (by normalised UUID).
- * Cleared when using them failed, so the next connection discovers again.
+ * Characteristics found on this connection (by normalised UUID).
+ * Not reused across connections: on Homey they only work on the connection that discovered them
+ * (a reused one fails at once with "Not connected").
  */
-export class KnownCharacteristics {
+class KnownCharacteristics {
   private readonly byUuid = new Map<string, BleCharacteristicLike>();
 
   get(uuid: string): BleCharacteristicLike | undefined {
@@ -46,36 +47,22 @@ export class KnownCharacteristics {
     this.byUuid.set(normalizeUuid(characteristic.uuid), characteristic);
   }
 
-  clear(): void {
-    this.byUuid.clear();
-  }
-
-  get size(): number {
-    return this.byUuid.size;
-  }
 }
 
 export class GattAccess {
   private readonly discoveredServices = new Set<string>();
   private fullDiscoveryDone = false;
-  /** True when the login characteristics came from an earlier connection (no discovery). */
-  usedKnownCharacteristics = false;
-
   constructor(
     private readonly peripheral: BlePeripheralLike,
     private readonly stepTimeoutMs: number,
     private readonly log: Logger,
     private readonly withTimeout: <T>(promise: Promise<T>, timeoutMs: number, what: string) => Promise<T>,
-    private readonly characteristics: KnownCharacteristics = new KnownCharacteristics(),
   ) {}
 
+  private readonly characteristics = new KnownCharacteristics();
+
   async authCharacteristics(): Promise<AuthCharacteristics> {
-    if (this.characteristics.hasAll([UUIDS.characteristicAuth, UUIDS.characteristicAuthAndService])) {
-      this.usedKnownCharacteristics = true;
-      this.log('Using the login characteristics of the previous connection');
-    } else {
-      await this.discoverService(UUIDS.serviceAppAuth);
-    }
+    await this.discoverService(UUIDS.serviceAppAuth);
     return {
       auth: this.require(UUIDS.characteristicAuth),
       authAndService: this.require(UUIDS.characteristicAuthAndService),

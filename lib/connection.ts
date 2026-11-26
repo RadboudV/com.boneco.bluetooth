@@ -14,7 +14,7 @@ import {
   parseAdvertisement, parseDeviceInfo, parseDeviceName, parseTextCharacteristic, AdvertisementData,
 } from './protocol';
 import {
-  AuthCharacteristics, DataCharacteristics, GattAccess, KnownCharacteristics,
+  AuthCharacteristics, DataCharacteristics, GattAccess,
 } from './gatt';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
@@ -93,8 +93,6 @@ export interface ConnectionTimings {
   findTimeoutMs: number;
   /** How long to wait for the nonce after subscribing to the auth characteristic. */
   nonceTimeoutMs: number;
-  /** Shorter nonce timeout when the login characteristics come from an earlier connection. */
-  knownCharacteristicsNonceTimeoutMs: number;
   /** Login timeout once the nonce is there (normal connect). */
   loginTimeoutMs: number;
   /** Pairing timeout, including the wait for the button press. */
@@ -106,6 +104,8 @@ export interface ConnectionTimings {
 }
 
 const MAX_RECORDED_EVENTS = 25;
+/** Connection attempts per operation (each with its own scan, connect, discovery and login). */
+const CONNECTION_ATTEMPTS = 3;
 /** Homey's discover() may run longer than the requested scan time. */
 const SCAN_MARGIN_MS = 15_000;
 /** After a failed signal scan, try again after this long. */
@@ -117,7 +117,6 @@ export const DEFAULT_TIMINGS: ConnectionTimings = {
   signalRefreshMs: 5 * 60_000,
   findTimeoutMs: 10_000,
   nonceTimeoutMs: 6_000,
-  knownCharacteristicsNonceTimeoutMs: 2_000,
   loginTimeoutMs: 8_000,
   pairingTimeoutMs: 90_000,
   idleDisconnectMs: 15_000,
@@ -236,12 +235,6 @@ export class BonecoConnection {
     this.noteAdvertisement(advertisement);
     return parseAdvertisement(advertisement.manufacturerData);
   }
-
-  /**
-   * Characteristics found on an earlier connection. Homey takes about 4 s to discover the first
-   * service on every connection, close to the W400's 5 s login window; reusing these skips that.
-   */
-  private readonly knownCharacteristics = new KnownCharacteristics();
 
   /** Last signal strength from a scan, in dBm; null until a scan found the W400 with a usable value. */
   private lastSignalStrength: number | null = null;
@@ -398,26 +391,19 @@ export class BonecoConnection {
     await this.close();
 
     let lastError: unknown;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    // Homey needs 3.7-6 s to discover the login service, against the W400's ~5.2 s login window,
+    // so about half of the attempts miss it: try up to CONNECTION_ATTEMPTS times.
+    for (let attempt = 1; attempt <= CONNECTION_ATTEMPTS; attempt++) {
       try {
         const { peripheral, gatt } = await this.connect();
         let data: DataCharacteristics;
         try {
           // Login first: the W400 drops a connection that has not logged in within about 5 s.
           const startedAt = Date.now();
-          const authCharacteristics = await gatt.authCharacteristics();
-          // With known characteristics the nonce comes within about 0.2 s; if it does not, they are
-          // stale, and waiting longer would only use up the W400's login window.
-          const nonceTimeoutMs = gatt.usedKnownCharacteristics ? this.timings.knownCharacteristicsNonceTimeoutMs : undefined;
-          await this.authorize(authCharacteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs,
-            undefined, nonceTimeoutMs);
+          await this.authorize(await gatt.authCharacteristics(), new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
           this.log(`Logged in after ${Date.now() - startedAt} ms`);
           data = await gatt.dataCharacteristics();
         } catch (error) {
-          if (gatt.usedKnownCharacteristics) {
-            this.log('Login with the previous characteristics failed; discovering again next time');
-            this.knownCharacteristics.clear();
-          }
           await this.disconnectPeripheral(peripheral);
           throw error;
         }
@@ -439,12 +425,12 @@ export class BonecoConnection {
         lastError = error;
         // A refused login is retried once on a new connection: the same key works on most attempts,
         // so a single refusal is usually a glitch in the login exchange, not a wrong key.
-        if (error instanceof AuthRejectedError && attempt === 2) throw error;
+        if (error instanceof AuthRejectedError && attempt >= 2) throw error;
         // After a Bluetooth error (ATT/GATT) the next attempt starts with a fresh scan; after a missing
         // nonce the cached advertisement is kept (the W400 was found, it just did not answer).
         if (error instanceof BluetoothStepError) this.cachedAdvertisement = undefined;
-        this.log(`Connection attempt ${attempt} failed:`, errorMessage(error));
-        if (attempt < 2) await delay(this.timings.retryDelayMs);
+        this.log(`Connection attempt ${attempt} of ${CONNECTION_ATTEMPTS} failed:`, errorMessage(error));
+        if (attempt < CONNECTION_ATTEMPTS) await delay(this.timings.retryDelayMs);
       }
     }
     throw lastError;
@@ -499,7 +485,7 @@ export class BonecoConnection {
     this.log('Connected');
     return {
       peripheral,
-      gatt: new GattAccess(peripheral, this.timings.stepTimeoutMs, this.log, withTimeout, this.knownCharacteristics),
+      gatt: new GattAccess(peripheral, this.timings.stepTimeoutMs, this.log, withTimeout),
     };
   }
 

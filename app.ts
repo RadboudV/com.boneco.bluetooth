@@ -6,6 +6,6 @@ module.exports = class BonecoApp extends Homey.App {
     process.on('unhandledRejection', (reason) => {
       this.error('Unhandled promise rejection:', reason instanceof Error ? reason.stack : reason);
     });
-    this.log('BONECO W400 app started');
+    this.log(`BONECO W400 app ${this.homey.manifest.version} started`);
   }
 };
