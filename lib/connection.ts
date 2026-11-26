@@ -272,6 +272,30 @@ export class BonecoConnection {
     });
   }
 
+  /** False after reading fdce2348 failed once; then only its notifications are used. */
+  private signalCharacteristicReadable = true;
+
+  /** Subscribe to the W400's signal reports for the rest of this connection (failure is not fatal). */
+  private async subscribeToSignalReports(characteristic: BleCharacteristicLike): Promise<void> {
+    try {
+      await withTimeout(
+        characteristic.subscribeToNotifications((data) => this.noteSignalReport(data)),
+        this.timings.stepTimeoutMs, 'Subscribing to signal reports',
+      );
+    } catch (error) {
+      this.log('Signal reports not available:', errorMessage(error));
+    }
+  }
+
+  /** Byte 0 of an fdce2348 message: the RSSI the W400 receives, as a signed byte. */
+  private noteSignalReport(data: Buffer): void {
+    if (data.length < 1) return;
+    const dbm = toDbm(data.readInt8(0));
+    if (dbm === null) return;
+    if (this.lastSignalStrength !== dbm && this.isDebugLogging?.()) this.log(`Signal report from the W400: ${dbm} dBm`);
+    this.lastSignalStrength = dbm;
+  }
+
   /** Remember an advertisement of this W400, and its signal strength when Homey reports one (0 = unknown). */
   private noteAdvertisement(advertisement: BleAdvertisementLike): void {
     this.cachedAdvertisement = advertisement;
@@ -397,19 +421,23 @@ export class BonecoConnection {
       try {
         const { peripheral, gatt } = await this.connect();
         let data: DataCharacteristics;
+        let signalCharacteristic: BleCharacteristicLike | undefined;
         try {
           // Login first: the W400 drops a connection that has not logged in within about 5 s.
           const startedAt = Date.now();
-          await this.authorize(await gatt.authCharacteristics(), new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
+          const authCharacteristics = await gatt.authCharacteristics();
+          await this.authorize(authCharacteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
           this.log(`Logged in after ${Date.now() - startedAt} ms`);
           data = await gatt.dataCharacteristics();
+          signalCharacteristic = authCharacteristics.authAndService;
+          await this.subscribeToSignalReports(signalCharacteristic);
         } catch (error) {
           await this.disconnectPeripheral(peripheral);
           throw error;
         }
         const connection: OpenConnection = {
           peripheral,
-          session: this.createSession(data, gatt),
+          session: this.createSession(data, gatt, signalCharacteristic),
           deviceKeyHex,
           dropped: false,
         };
@@ -490,7 +518,11 @@ export class BonecoConnection {
   }
 
 
-  private createSession(characteristics: DataCharacteristics, gatt: GattAccess): ConnectedSession {
+  private createSession(
+    characteristics: DataCharacteristics,
+    gatt: GattAccess,
+    signalCharacteristic?: BleCharacteristicLike,
+  ): ConnectedSession {
     const step = this.timings.stepTimeoutMs;
     const read = (characteristic: BleCharacteristicLike, what: string) => withTimeout(characteristic.read(), step, what);
     return {
@@ -502,7 +534,20 @@ export class BonecoConnection {
       },
       readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
       readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
-      readSignalStrength: async () => this.lastSignalStrength,
+      readSignalStrength: async () => {
+        // While connected the W400 does not advertise, but it reports the signal it receives in
+        // byte 0 of characteristic fdce2348 (signed dBm). Read it when readable; otherwise the
+        // notifications (subscribeToSignalReports) or the last scan provide the value.
+        if (signalCharacteristic && this.signalCharacteristicReadable) {
+          try {
+            this.noteSignalReport(await read(signalCharacteristic, 'Reading the signal report'));
+          } catch (error) {
+            this.signalCharacteristicReadable = false;
+            this.log('Signal report is not readable, using notifications:', errorMessage(error));
+          }
+        }
+        return this.lastSignalStrength;
+      },
       readBluetoothModuleInfo: async () => {
         const result: BluetoothModuleInfo = {};
         for (const [field, characteristic] of Object.entries(await gatt.moduleInfoCharacteristics())) {
