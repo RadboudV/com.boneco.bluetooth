@@ -106,5 +106,27 @@
         "value": "-"
       }
     ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "Diagnostics",
+      "nl": "Diagnose"
+    },
+    "children": [
+      {
+        "id": "last_error",
+        "type": "label",
+        "label": {
+          "en": "Last error",
+          "nl": "Laatste fout"
+        },
+        "hint": {
+          "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
+          "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
+        },
+        "value": "-"
+      }
+    ]
   }
 ]

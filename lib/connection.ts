@@ -95,6 +95,8 @@ export interface ConnectionTimings {
   retryDelayMs: number;
 }
 
+const MAX_RECORDED_EVENTS = 25;
+
 export const DEFAULT_TIMINGS: ConnectionTimings = {
   stepTimeoutMs: 8_000,
   findTimeoutMs: 10_000,
@@ -183,14 +185,32 @@ export class BonecoConnection {
   /** When this returns true, every login message to and from the W400 is logged (hex). */
   isDebugLogging?: () => boolean;
   private readonly timings: ConnectionTimings;
+  private readonly log: Logger;
+  /** The most recent connection events (with time), for the "Last error" diagnostics. */
+  private readonly events: string[] = [];
 
   constructor(
     private readonly ble: BleManagerLike,
     private readonly peripheralUuid: string,
-    private readonly log: Logger,
+    log: Logger,
     timings: Partial<ConnectionTimings> = {},
   ) {
     this.timings = { ...DEFAULT_TIMINGS, ...timings };
+    this.log = (...args: unknown[]) => {
+      this.recordEvent(args.map((argument) => (argument instanceof Error ? argument.message : String(argument))).join(' '));
+      log(...args);
+    };
+  }
+
+  /** Recent connection events, oldest first, each as "HH:MM:SS text". */
+  get recentEvents(): string[] {
+    return [...this.events];
+  }
+
+  private recordEvent(text: string): void {
+    const time = new Date().toISOString().slice(11, 19);
+    this.events.push(`${time} ${text}`);
+    if (this.events.length > MAX_RECORDED_EVENTS) this.events.shift();
   }
 
   /** Scan for BONECO devices that advertise the BONECO manufacturer data. */
@@ -365,7 +385,10 @@ export class BonecoConnection {
   private async close(): Promise<void> {
     const connection = this.open;
     this.open = undefined;
-    if (connection) await this.disconnectPeripheral(connection.peripheral);
+    if (connection) {
+      this.log('Disconnecting');
+      await this.disconnectPeripheral(connection.peripheral);
+    }
   }
 
   /**
@@ -391,7 +414,9 @@ export class BonecoConnection {
   }
 
   private async connect(): Promise<{ peripheral: BlePeripheralLike; characteristics: Characteristics }> {
+    const usedCache = this.cachedAdvertisement !== undefined;
     const advertisement = await this.locateAdvertisement();
+    this.log(`Connecting (${usedCache ? 'known advertisement' : 'after scan'}, rssi ${advertisement.rssi ?? '?'})`);
     let peripheral: BlePeripheralLike;
     try {
       peripheral = await withTimeout(advertisement.connect(), this.timings.stepTimeoutMs, 'Bluetooth connect');
@@ -403,6 +428,7 @@ export class BonecoConnection {
     try {
       const services = await withTimeout(peripheral.discoverAllServicesAndCharacteristics(),
         this.timings.stepTimeoutMs, 'Service discovery');
+      this.log(`Connected, ${services.length} services`);
       return { peripheral, characteristics: await this.mapCharacteristics(services) };
     } catch (error) {
       await this.disconnectPeripheral(peripheral);

@@ -403,8 +403,12 @@ async function main(): Promise<void> {
   fake.endlessNonces = false;
   assert.ok(endlessLog.some((line) => line.startsWith('Login failed:') && line.includes('<- 01') && line.includes('-> 0301')),
     'the login exchange is logged on failure without debug logging');
+  const events = endlessConnection.recentEvents;
+  assert.ok(events.length > 0 && events.length <= 25, `${events.length} events kept`);
+  assert.ok(events.some((line) => /^\d\d:\d\d:\d\d Connecting \(/.test(line)), 'connect recorded with time');
+  assert.ok(events.some((line) => line.includes('Login failed:')), 'login failure recorded');
   await endlessConnection.dispose();
-  ok('endless new nonces fail with counts, and the full login exchange is logged');
+  ok('endless new nonces fail with counts, and the full login exchange is logged and recorded');
 
   await Promise.all([
     connection.run(key, async (session) => session.readState()),

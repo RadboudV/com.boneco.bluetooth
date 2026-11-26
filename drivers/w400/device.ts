@@ -39,6 +39,8 @@ const FAILURES_BEFORE_UNAVAILABLE = 5;
 const RETRY_AFTER_FAILURE_MS = 15_000;
 /** With "Stay connected" on: reconnect this soon after the W400 dropped the connection. */
 const RECONNECT_AFTER_DROP_MS = 2_000;
+/** The "Last error" setting holds the error plus recent connection events, cut to this length. */
+const MAX_LAST_ERROR_LENGTH = 3_000;
 /** Shortest poll interval in seconds; the connection-per-poll mode needs more time per poll. */
 const MIN_POLL_INTERVAL_STAY_CONNECTED_S = 10;
 const MIN_POLL_INTERVAL_S = 30;
@@ -236,6 +238,7 @@ export default class BonecoW400Device extends Homey.Device {
       this.consecutiveLoginRefusals = error instanceof AuthRejectedError ? this.consecutiveLoginRefusals + 1 : 0;
       const message = error instanceof Error ? error.message : String(error);
       this.error(`Bluetooth operation failed (${this.consecutiveFailures}x): ${message}`);
+      await this.recordLastError(message);
       if (this.consecutiveFailures >= FAILURES_BEFORE_UNAVAILABLE) {
         // Only advise a repair when every recent attempt was a refused login.
         const unavailableMessage = this.consecutiveLoginRefusals >= FAILURES_BEFORE_UNAVAILABLE
@@ -317,6 +320,17 @@ export default class BonecoW400Device extends Homey.Device {
     if (previousMode !== null && previousMode !== mode) await this.trigger('mode_changed', { mode });
 
     await this.updateInfoSettings(info);
+  }
+
+  /**
+   * Show the error and the connection events leading up to it in the device settings,
+   * so it can be read in the Homey app without the developer CLI.
+   */
+  private async recordLastError(message: string): Promise<void> {
+    const when = new Date().toLocaleString('nl-NL', { timeZone: this.homey.clock.getTimezone() });
+    const events = this.connection.recentEvents.join(' | ');
+    const text = `${when}: ${message} ‖ ${events}`.slice(0, MAX_LAST_ERROR_LENGTH);
+    await this.setSettings({ last_error: text }).catch(this.error.bind(this));
   }
 
   private async setValue(capability: string, value: unknown): Promise<void> {
