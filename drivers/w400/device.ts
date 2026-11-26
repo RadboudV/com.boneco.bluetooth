@@ -203,6 +203,7 @@ export default class BonecoW400Device extends Homey.Device {
   private async poll(): Promise<void> {
     if (this.stopped) return;
     try {
+      await this.connection.refreshSignalStrength();
       await this.withDevice(async () => undefined);
       this.schedulePoll();
     } catch {

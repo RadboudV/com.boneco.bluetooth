@@ -14,7 +14,7 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 | Child lock (`locked`) | device state byte 1, bit 2 |
 | Humidity setpoint (read-only, shows 60 % where Homey shows `target_humidity` as 0.6 %) | device state byte 2 |
 | Humidity, temperature (whole % and °C: one byte each in the W400 data) | device info bytes 3 and 2 |
-| Bluetooth signal (`measure_signal_strength`, dBm; roughly: above −70 good, −70 to −85 fair, below −85 weak) | RSSI of the connection (`updateRssi`), else of the last advertisement |
+| Bluetooth signal (`measure_signal_strength`, dBm; roughly: above −70 good, −70 to −85 fair, below −85 weak) | RSSI from a 3 s scan, at most every 5 min while not connected (Homey reports no RSSI for an open connection) |
 | Bluetooth model number (settings) | Device Information Service 0x180A (2A29/2A24) |
 | Water tank empty | device info byte 1, bit 3 |
 | Cleaning needed / replace Ionic Silver Stick | device state byte 3, bits 6 and 5 |
@@ -35,6 +35,10 @@ open for 15 s after the last operation, so a burst of changes needs only one con
 disconnects: the W400 accepts one Bluetooth connection at a time, so between polls the BONECO phone app
 still works. Every Bluetooth step has its own timeout, a connection that gets no login nonce is retried
 once, and a change that takes longer than 7 s continues in the background (Homey's own limit is 10 s).
+
+The W400 drops a connection that has not started the login within about 5 s, while a full service discovery
+takes Homey 3.7–5 s. The app therefore discovers only the login service first, logs in, and discovers the
+data service (and, once, the Device Information Service) afterwards.
 
 Authentication is BONECO's AES-128 challenge/response:
 

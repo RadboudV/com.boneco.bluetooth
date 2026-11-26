@@ -21,6 +21,8 @@ const FAST_TIMINGS = {
   pairingTimeoutMs: 1_000,
   idleDisconnectMs: 150,
   retryDelayMs: 20,
+  connectTimeoutMs: 300,
+  signalRefreshMs: 60_000,
 };
 
 function aesEcb(key: Buffer, block: Buffer): Buffer {
@@ -38,6 +40,8 @@ class FakeCharacteristic implements BleCharacteristicLike {
   hang = false;
   /** The next N reads fail like Homey does with a GATT problem. */
   failingReads = 0;
+  /** Throws to make a subscription fail (like Homey after the W400 dropped the link). */
+  subscribeGuard?: () => void;
   private listener?: (data: Buffer) => void;
   onWrite?: (data: Buffer) => void;
   onSubscribe?: () => void;
@@ -59,6 +63,7 @@ class FakeCharacteristic implements BleCharacteristicLike {
   }
 
   async subscribeToNotifications(callback: (data: Buffer) => void): Promise<void> {
+    this.subscribeGuard?.();
     this.listener = callback;
     setImmediate(() => this.onSubscribe?.());
   }
@@ -86,8 +91,15 @@ class FakeW400 {
   endlessNonces = false;
   /** find() answers "Peripheral Not Found" while discover() still sees the W400. */
   findFails = false;
-  /** Signal strength reported by the fake peripheral; undefined = Homey without updateRssi(). */
-  connectionRssi: number | string | undefined = '-63';
+  /** Homey's peripheral offers discoverServices(filter); false = only full discovery. */
+  targetedDiscovery = true;
+  /** Duration of a full service discovery (the real W400 takes 3.7-5 s). */
+  fullDiscoveryMs = 0;
+  /** The W400 drops a connection that has not subscribed to the login within this time (real: about 5 s). */
+  loginWindowMs: number | undefined;
+  /** Number of scans (discover calls) made. */
+  scans = 0;
+  private connectedAt = 0;
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
   readonly authAndService = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicAuthAndService));
   readonly state = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceState));
@@ -164,26 +176,37 @@ class FakeW400 {
   }
 
   manager(): BleManagerLike {
+    this.auth.subscribeGuard = () => {
+      if (this.loginWindowMs !== undefined && Date.now() - this.connectedAt > this.loginWindowMs) {
+        throw new Error('Peripheral Not Found: peripheral-1');
+      }
+    };
     const services: BleServiceLike[] = [
-      { uuid: 'fdce1236', characteristics: [this.auth, this.authAndService], discoverCharacteristics: async () => [] },
-      { uuid: 'fdce1234', characteristics: [this.state, this.info, this.name], discoverCharacteristics: async () => [] },
+      { uuid: normalizeUuid(UUIDS.serviceAppAuth), characteristics: [this.auth, this.authAndService], discoverCharacteristics: async () => [] },
+      { uuid: normalizeUuid(UUIDS.serviceDeviceState), characteristics: [this.state, this.info, this.name], discoverCharacteristics: async () => [] },
       { uuid: '180a', characteristics: [this.firmwareRevision, this.modelNumber], discoverCharacteristics: async () => [] },
     ];
     const advertisement: BleAdvertisementLike = {
       uuid: 'peripheral-1',
       address: 'aa:bb:cc:dd:ee:ff',
       localName: 'W400',
-      rssi: '-71',
+      rssi: 0,
       manufacturerData: Buffer.alloc(0),
       connect: async () => {
         this.connections++;
+        this.connectedAt = Date.now();
         this.silentThisConnection = this.silentConnections > 0;
         if (this.silentConnections > 0) this.silentConnections--;
         return {
-          discoverAllServicesAndCharacteristics: async () => services,
+          discoverAllServicesAndCharacteristics: async () => {
+            await sleep(this.fullDiscoveryMs);
+            return services;
+          },
+          discoverServices: this.targetedDiscovery
+            ? async (filter?: string[]) => services.filter((service) => !filter || filter.includes(service.uuid))
+            : undefined,
           disconnect: async () => { this.disconnects++; },
           once: (_event: 'disconnect', listener: () => void) => { this.disconnectListener = listener; },
-          updateRssi: this.connectionRssi === undefined ? undefined : async () => this.connectionRssi as string,
         };
       },
     };
@@ -194,7 +217,11 @@ class FakeW400 {
       return advertisement;
     };
     return {
-      discover: async () => [advertise()],
+      // Like Homey: a scan reports the RSSI, find() returns the advertisement with rssi 0.
+      discover: async () => {
+        this.scans++;
+        return [{ ...advertise(), rssi: '-71', connect: advertisement.connect }];
+      },
       find: async () => {
         if (this.findFails) throw new Error('Peripheral Not Found: peripheral-1');
         return advertise();
@@ -259,7 +286,6 @@ async function main(): Promise<void> {
   await connection.run(key, async (session) => session.readState());
   assert.equal(fake.connections - connectionsBefore, 1, 'three operations share one connection');
   assert.equal(connection.lastAdvertisementData?.softwareVersion, '1.234');
-  assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -63);
   assert.equal(connection.isConnected, true);
   ok('login, write, and keep-alive reuse of the connection');
 
@@ -302,15 +328,43 @@ async function main(): Promise<void> {
   ok('wrong key is rejected without retry');
 
   await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  fake.connectionRssi = undefined;
+  const scansBefore = fake.scans;
+  assert.equal(await connection.refreshSignalStrength(10), -71);
+  assert.equal(await connection.refreshSignalStrength(10), -71);
+  assert.equal(fake.scans - scansBefore, 1, 'no second scan within the refresh interval');
   assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -71);
-  ok('signal strength falls back to the advertisement RSSI');
+  ok('signal strength comes from a scan (find() reports rssi 0), at most once per interval');
   assert.equal(toDbm('-63.4'), -63);
   assert.equal(toDbm(-90), -90);
   assert.equal(toDbm(0), null);
   assert.equal(toDbm('n/a'), null);
   assert.equal(toDbm(undefined), null);
-  ok('RSSI given as a string (as Homey documents updateRssi) is parsed');
+  ok('RSSI given as a string is parsed, 0 means unknown');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.loginWindowMs = 50;
+  fake.fullDiscoveryMs = 100;
+  const discoveryLog: string[] = [];
+  const targetedConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => discoveryLog.push(args.join(' ')), FAST_TIMINGS);
+  assert.equal((await targetedConnection.run(key, async (session) => session.readInfo())).humidity, 41);
+  assert.ok(discoveryLog.findIndex((line) => line.startsWith('Service fdce1236'))
+    < discoveryLog.findIndex((line) => line.startsWith('Service fdce1234')), 'login service is discovered first');
+  assert.ok(discoveryLog.some((line) => line.startsWith('Logged in after')));
+  await targetedConnection.dispose();
+  ok('login-first targeted discovery stays inside the W400 login window');
+
+  fake.targetedDiscovery = false;
+  const slowConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  await assert.rejects(slowConnection.run(key, async () => undefined), /Peripheral Not Found/);
+  await slowConnection.dispose();
+  fake.loginWindowMs = undefined;
+  const fallbackConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  assert.equal((await fallbackConnection.run(key, async (session) => session.readInfo())).humidity, 41);
+  assert.equal((await fallbackConnection.run(key, async (session) => session.readBluetoothModuleInfo())).modelNumber, 'BLE-W400');
+  await fallbackConnection.dispose();
+  fake.targetedDiscovery = true;
+  fake.fullDiscoveryMs = 0;
+  ok('without targeted discovery: slow full discovery misses the window (the real-world failure), fallback still works');
 
   // A fresh connection object has no cached advertisement, like after an app restart.
   fake.findFails = true;

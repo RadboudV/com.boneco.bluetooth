@@ -10,9 +10,10 @@
  */
 
 import {
-  AuthSession, AuthState, BluetoothModuleInfo, DEVICE_INFORMATION_CHARACTERISTICS, DeviceInfo, DeviceState, UUIDS,
-  normalizeUuid, parseAdvertisement, parseDeviceInfo, parseDeviceName, parseTextCharacteristic, AdvertisementData,
+  AuthSession, AuthState, BluetoothModuleInfo, DeviceInfo, DeviceState,
+  parseAdvertisement, parseDeviceInfo, parseDeviceName, parseTextCharacteristic, AdvertisementData,
 } from './protocol';
+import { AuthCharacteristics, DataCharacteristics, GattAccess } from './gatt';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
 // ManagerBLE, BleAdvertisement, BlePeripheral, BleService, BleCharacteristic).
@@ -32,11 +33,12 @@ export interface BleServiceLike {
 
 export interface BlePeripheralLike {
   discoverAllServicesAndCharacteristics(): Promise<BleServiceLike[]>;
+  /** Discover only the given services (UUIDs lowercase without dashes). */
+  discoverServices?(serviceFilter?: string[]): Promise<BleServiceLike[]>;
   disconnect(): Promise<void>;
   once?(event: 'disconnect', listener: () => void): unknown;
-  /** Signal strength in dBm. Homey documents updateRssi() as returning a string, so both are parsed. */
+  /** Signal strength in dBm (Homey reports 0 when unknown). */
   rssi?: number | string;
-  updateRssi?(): Promise<number | string>;
 }
 
 export interface BleAdvertisementLike {
@@ -79,8 +81,12 @@ export interface PairingCallbacks {
 }
 
 export interface ConnectionTimings {
-  /** Timeout of one Bluetooth step (connect, read, write, subscribe, ...). */
+  /** Timeout of one Bluetooth step (read, write, subscribe, discovery, ...). */
   stepTimeoutMs: number;
+  /** Timeout of the connect itself; Homey gives up on its own after about 10 s. */
+  connectTimeoutMs: number;
+  /** Refresh the signal strength with a short scan when the last value is older than this. */
+  signalRefreshMs: number;
   /** Timeout of the scan that finds the W400 before connecting. */
   findTimeoutMs: number;
   /** How long to wait for the nonce after subscribing to the auth characteristic. */
@@ -99,6 +105,8 @@ const MAX_RECORDED_EVENTS = 25;
 
 export const DEFAULT_TIMINGS: ConnectionTimings = {
   stepTimeoutMs: 8_000,
+  connectTimeoutMs: 15_000,
+  signalRefreshMs: 5 * 60_000,
   findTimeoutMs: 10_000,
   nonceTimeoutMs: 6_000,
   loginTimeoutMs: 8_000,
@@ -107,19 +115,8 @@ export const DEFAULT_TIMINGS: ConnectionTimings = {
   retryDelayMs: 3_000,
 };
 
-interface Characteristics {
-  auth: BleCharacteristicLike;
-  authAndService: BleCharacteristicLike;
-  state: BleCharacteristicLike;
-  info: BleCharacteristicLike;
-  name: BleCharacteristicLike;
-  /** Optional standard Device Information Service characteristics. */
-  moduleInfo: Partial<Record<keyof BluetoothModuleInfo, BleCharacteristicLike>>;
-}
-
 interface OpenConnection {
   peripheral: BlePeripheralLike;
-  characteristics: Characteristics;
   session: ConnectedSession;
   deviceKeyHex: string;
   dropped: boolean;
@@ -231,6 +228,40 @@ export class BonecoConnection {
     return parseAdvertisement(advertisement.manufacturerData);
   }
 
+  /** Last signal strength from a scan, in dBm; null until a scan found the W400 with a usable value. */
+  private lastSignalStrength: number | null = null;
+  private lastSignalScanAt = 0;
+
+  /**
+   * Refresh the signal strength with a short scan, at most every signalRefreshMs.
+   * Homey has no RSSI for an open connection (updateRssi is not supported, the connected
+   * peripheral reports 0), and the W400 does not advertise while connected, so this is skipped
+   * while a connection is open. The scan result also refreshes the cached advertisement.
+   */
+  refreshSignalStrength(scanMs = 3_000): Promise<number | null> {
+    return this.enqueue(async () => {
+      if (this.isConnected || Date.now() - this.lastSignalScanAt < this.timings.signalRefreshMs) {
+        return this.lastSignalStrength;
+      }
+      this.lastSignalScanAt = Date.now();
+      try {
+        const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + 5_000, 'Signal scan');
+        const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
+        if (advertisement) {
+          this.cachedAdvertisement = advertisement;
+          const dbm = toDbm(advertisement.rssi);
+          if (dbm !== null) this.lastSignalStrength = dbm;
+          this.log(`Signal scan: rssi ${advertisement.rssi}`);
+        } else {
+          this.log('Signal scan: W400 not seen');
+        }
+      } catch (error) {
+        this.log('Signal scan failed:', errorMessage(error));
+      }
+      return this.lastSignalStrength;
+    });
+  }
+
   /** Manufacturer data of the most recent advertisement seen for this W400. */
   get lastAdvertisementData(): AdvertisementData | undefined {
     return this.cachedAdvertisement ? parseAdvertisement(this.cachedAdvertisement.manufacturerData) : undefined;
@@ -286,11 +317,11 @@ export class BonecoConnection {
     return this.enqueue(async () => {
       this.cancelIdleTimer();
       await this.close();
-      const { peripheral, characteristics } = await this.connect();
+      const { peripheral, gatt } = await this.connect();
       try {
         const authSession = new AuthSession();
-        await this.authorize(characteristics, authSession, this.timings.pairingTimeoutMs, callbacks);
-        const session = this.createSession(characteristics, peripheral);
+        await this.authorize(await gatt.authCharacteristics(), authSession, this.timings.pairingTimeoutMs, callbacks);
+        const session = this.createSession(await gatt.dataCharacteristics(), gatt);
         const name = await session.readName();
         const info = await session.readInfo();
         return { deviceKeyHex: authSession.deviceKeyHex, name, info };
@@ -345,17 +376,21 @@ export class BonecoConnection {
     let lastError: unknown;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const { peripheral, characteristics } = await this.connect();
+        const { peripheral, gatt } = await this.connect();
+        let data: DataCharacteristics;
         try {
-          await this.authorize(characteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
+          // Login first: the W400 drops a connection that has not logged in within about 5 s.
+          const startedAt = Date.now();
+          await this.authorize(await gatt.authCharacteristics(), new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
+          this.log(`Logged in after ${Date.now() - startedAt} ms`);
+          data = await gatt.dataCharacteristics();
         } catch (error) {
           await this.disconnectPeripheral(peripheral);
           throw error;
         }
         const connection: OpenConnection = {
           peripheral,
-          characteristics,
-          session: this.createSession(characteristics, peripheral),
+          session: this.createSession(data, gatt),
           deviceKeyHex,
           dropped: false,
         };
@@ -413,60 +448,24 @@ export class BonecoConnection {
     }
   }
 
-  private async connect(): Promise<{ peripheral: BlePeripheralLike; characteristics: Characteristics }> {
+  private async connect(): Promise<{ peripheral: BlePeripheralLike; gatt: GattAccess }> {
     const usedCache = this.cachedAdvertisement !== undefined;
     const advertisement = await this.locateAdvertisement();
     this.log(`Connecting (${usedCache ? 'known advertisement' : 'after scan'}, rssi ${advertisement.rssi ?? '?'})`);
     let peripheral: BlePeripheralLike;
     try {
-      peripheral = await withTimeout(advertisement.connect(), this.timings.stepTimeoutMs, 'Bluetooth connect');
+      peripheral = await withTimeout(advertisement.connect(), this.timings.connectTimeoutMs, 'Bluetooth connect');
     } catch (error) {
       this.cachedAdvertisement = undefined;
       throw error;
     }
     this.cachedAdvertisement = advertisement;
-    try {
-      const services = await withTimeout(peripheral.discoverAllServicesAndCharacteristics(),
-        this.timings.stepTimeoutMs, 'Service discovery');
-      this.log(`Connected, ${services.length} services`);
-      return { peripheral, characteristics: await this.mapCharacteristics(services) };
-    } catch (error) {
-      await this.disconnectPeripheral(peripheral);
-      throw error;
-    }
+    this.log('Connected');
+    return { peripheral, gatt: new GattAccess(peripheral, this.timings.stepTimeoutMs, this.log, withTimeout) };
   }
 
-  private async mapCharacteristics(services: BleServiceLike[]): Promise<Characteristics> {
-    const byUuid = new Map<string, BleCharacteristicLike>();
-    for (const service of services) {
-      const characteristics = service.characteristics && service.characteristics.length > 0
-        ? service.characteristics
-        : await withTimeout(service.discoverCharacteristics(), this.timings.stepTimeoutMs, 'Characteristic discovery');
-      for (const characteristic of characteristics) {
-        byUuid.set(normalizeUuid(characteristic.uuid), characteristic);
-      }
-    }
-    const pick = (uuid: string): BleCharacteristicLike => {
-      const characteristic = byUuid.get(normalizeUuid(uuid));
-      if (!characteristic) throw new Error(`Characteristic ${uuid} not found; is this a W400 (non-SMART)?`);
-      return characteristic;
-    };
-    const moduleInfo: Characteristics['moduleInfo'] = {};
-    for (const [field, uuid] of Object.entries(DEVICE_INFORMATION_CHARACTERISTICS)) {
-      const characteristic = byUuid.get(uuid);
-      if (characteristic) moduleInfo[field as keyof BluetoothModuleInfo] = characteristic;
-    }
-    return {
-      auth: pick(UUIDS.characteristicAuth),
-      authAndService: pick(UUIDS.characteristicAuthAndService),
-      state: pick(UUIDS.characteristicDeviceState),
-      info: pick(UUIDS.characteristicDeviceInfo),
-      name: pick(UUIDS.characteristicDeviceName),
-      moduleInfo,
-    };
-  }
 
-  private createSession(characteristics: Characteristics, peripheral: BlePeripheralLike): ConnectedSession {
+  private createSession(characteristics: DataCharacteristics, gatt: GattAccess): ConnectedSession {
     const step = this.timings.stepTimeoutMs;
     const read = (characteristic: BleCharacteristicLike, what: string) => withTimeout(characteristic.read(), step, what);
     return {
@@ -478,26 +477,10 @@ export class BonecoConnection {
       },
       readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
       readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
-      readSignalStrength: async () => {
-        let measured: unknown;
-        if (typeof peripheral.updateRssi === 'function') {
-          try {
-            measured = await withTimeout(peripheral.updateRssi(), step, 'Reading the signal strength');
-          } catch (error) {
-            this.log('Could not read the signal strength:', errorMessage(error));
-          }
-        }
-        const candidates = { updateRssi: measured, peripheral: peripheral.rssi, advertisement: this.cachedAdvertisement?.rssi };
-        for (const value of Object.values(candidates)) {
-          const dbm = toDbm(value);
-          if (dbm !== null) return dbm;
-        }
-        this.log('No usable signal strength:', JSON.stringify(candidates));
-        return null;
-      },
+      readSignalStrength: async () => this.lastSignalStrength,
       readBluetoothModuleInfo: async () => {
         const result: BluetoothModuleInfo = {};
-        for (const [field, characteristic] of Object.entries(characteristics.moduleInfo)) {
+        for (const [field, characteristic] of Object.entries(await gatt.moduleInfoCharacteristics())) {
           try {
             result[field as keyof BluetoothModuleInfo] = parseTextCharacteristic(
               await read(characteristic, `Reading ${field}`),
@@ -513,7 +496,7 @@ export class BonecoConnection {
 
   /** Port of pyboneco BonecoClient.authorize(), with timeouts. */
   private async authorize(
-    characteristics: Characteristics,
+    characteristics: AuthCharacteristics,
     authSession: AuthSession,
     timeoutMs: number,
     pairingCallbacks?: PairingCallbacks,
@@ -627,7 +610,8 @@ export class BonecoConnection {
     try {
       await withTimeout(peripheral.disconnect(), this.timings.stepTimeoutMs, 'Disconnect');
     } catch (error) {
-      this.log('Disconnect failed (ignored):', errorMessage(error));
+      const message = errorMessage(error);
+      this.log(/Peripheral Not Found/i.test(message) ? 'Already disconnected' : `Disconnect failed (ignored): ${message}`);
     }
   }
 }
