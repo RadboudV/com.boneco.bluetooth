@@ -70,6 +70,8 @@ class FakeW400 {
   silentConnections = 0;
   connections = 0;
   disconnects = 0;
+  /** find() answers "Peripheral Not Found" while discover() still sees the W400. */
+  findFails = false;
   /** Signal strength reported by the fake peripheral; undefined = Homey without updateRssi(). */
   connectionRssi: number | undefined = -63;
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
@@ -164,7 +166,10 @@ class FakeW400 {
     };
     return {
       discover: async () => [advertise()],
-      find: async () => advertise(),
+      find: async () => {
+        if (this.findFails) throw new Error('Peripheral Not Found: peripheral-1');
+        return advertise();
+      },
     };
   }
 }
@@ -271,6 +276,16 @@ async function main(): Promise<void> {
   fake.connectionRssi = undefined;
   assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -71);
   ok('signal strength falls back to the advertisement RSSI');
+
+  // A fresh connection object has no cached advertisement, like after an app restart.
+  fake.findFails = true;
+  const freshConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  assert.equal((await freshConnection.run(key, async (session) => session.readInfo())).humidity, 41);
+  const missingConnection = new BonecoConnection(manager, 'another-peripheral', silent, FAST_TIMINGS);
+  await assert.rejects(missingConnection.run(key, async () => undefined), /not in Bluetooth range/);
+  await freshConnection.dispose();
+  fake.findFails = false;
+  ok('falls back to a full scan when find() reports Peripheral Not Found');
 
   await Promise.all([
     connection.run(key, async (session) => session.readState()),

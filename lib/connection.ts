@@ -299,7 +299,7 @@ export class BonecoConnection {
       } catch (error) {
         lastError = error;
         if (error instanceof AuthRejectedError) throw error;
-        this.cachedAdvertisement = undefined;
+        // The cached advertisement is kept: connect() drops it itself when connecting with it fails.
         this.log(`Connection attempt ${attempt} failed:`, errorMessage(error));
         if (attempt < 2) await delay(this.timings.retryDelayMs);
       }
@@ -313,10 +313,30 @@ export class BonecoConnection {
     if (connection) await this.disconnectPeripheral(connection.peripheral);
   }
 
+  /**
+   * Find the W400's advertisement. Homey's find() sometimes answers "Peripheral Not Found" although
+   * the W400 is in range (it advertises slowly, or the scan was short); a full scan is tried next.
+   */
+  private async locateAdvertisement(): Promise<BleAdvertisementLike> {
+    if (this.cachedAdvertisement) return this.cachedAdvertisement;
+    const findTimeoutMs = this.timings.findTimeoutMs;
+    try {
+      return await withTimeout(this.ble.find(this.peripheralUuid, findTimeoutMs), findTimeoutMs + 5_000, 'Finding the W400');
+    } catch (findError) {
+      this.log('find() did not return the W400, trying a full scan:', errorMessage(findError));
+      const advertisements = await withTimeout(
+        this.ble.discover(undefined, findTimeoutMs), findTimeoutMs + 5_000, 'Bluetooth scan',
+      );
+      const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
+      if (!advertisement) {
+        throw new Error('The W400 is not in Bluetooth range of Homey (Peripheral Not Found)');
+      }
+      return advertisement;
+    }
+  }
+
   private async connect(): Promise<{ peripheral: BlePeripheralLike; characteristics: Characteristics }> {
-    const advertisement = this.cachedAdvertisement
-      ?? await withTimeout(this.ble.find(this.peripheralUuid, this.timings.findTimeoutMs),
-        this.timings.findTimeoutMs + 5_000, 'Finding the W400');
+    const advertisement = await this.locateAdvertisement();
     let peripheral: BlePeripheralLike;
     try {
       peripheral = await withTimeout(advertisement.connect(), this.timings.stepTimeoutMs, 'Bluetooth connect');
