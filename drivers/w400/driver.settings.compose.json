@@ -84,47 +84,11 @@
         "value": "-"
       },
       {
-        "id": "ble_firmware_revision",
-        "type": "label",
-        "label": {
-          "en": "Bluetooth firmware",
-          "nl": "Bluetooth-firmware"
-        },
-        "value": "-"
-      },
-      {
-        "id": "ble_software_revision",
-        "type": "label",
-        "label": {
-          "en": "Bluetooth software",
-          "nl": "Bluetooth-software"
-        },
-        "value": "-"
-      },
-      {
-        "id": "ble_hardware_revision",
-        "type": "label",
-        "label": {
-          "en": "Bluetooth hardware",
-          "nl": "Bluetooth-hardware"
-        },
-        "value": "-"
-      },
-      {
         "id": "ble_model_number",
         "type": "label",
         "label": {
           "en": "Bluetooth model number",
           "nl": "Bluetooth-modelnummer"
-        },
-        "value": "-"
-      },
-      {
-        "id": "advertised_version",
-        "type": "label",
-        "label": {
-          "en": "Version in Bluetooth advertisement",
-          "nl": "Versie in Bluetooth-advertentie"
         },
         "value": "-"
       }

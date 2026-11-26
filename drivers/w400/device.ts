@@ -297,16 +297,12 @@ export default class BonecoW400Device extends Homey.Device {
       hardware_version: info.hardwareVersion,
       serial_number: String(info.serialNumber),
       bluetooth_address: this.getStoreValue('address') || '-',
-      advertised_version: this.connection.lastAdvertisementData?.softwareVersion ?? '-',
     });
   }
 
   private async updateModuleInfoSettings(moduleInfo: BluetoothModuleInfo): Promise<void> {
     this.log('Bluetooth module info:', JSON.stringify(moduleInfo));
     await this.updateLabelSettings({
-      ble_firmware_revision: moduleInfo.firmwareRevision || '-',
-      ble_software_revision: moduleInfo.softwareRevision || '-',
-      ble_hardware_revision: moduleInfo.hardwareRevision || '-',
       ble_model_number: [moduleInfo.manufacturerName, moduleInfo.modelNumber].filter(Boolean).join(' ') || '-',
     });
   }
