@@ -14,7 +14,7 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 | Child lock (`locked`) | device state byte 1, bit 2 |
 | Humidity setpoint (read-only, shows 60 % where Homey shows `target_humidity` as 0.6 %) | device state byte 2 |
 | Humidity, temperature (whole % and °C: one byte each in the W400 data) | device info bytes 3 and 2 |
-| Bluetooth signal (`measure_signal_strength`, dBm; roughly: above −70 good, −70 to −85 fair, below −85 weak) | While connected: the RSSI the W400 reports in byte 0 of fdce2348 (read each poll, else notifications); otherwise a 3 s scan, at most every 5 min |
+| Bluetooth signal (`measure_signal_strength`, dBm; roughly: above −70 good, −70 to −85 fair, below −85 weak) | RSSI from a 3 s scan, at most every 5 min while not connected. While connected the last scanned value stays: Homey has no RSSI for an open connection, and the W400's own report (fdce2348 byte 0) is always −127 |
 | Bluetooth model number (settings) | Device Information Service 0x180A (2A29/2A24) |
 | Water tank empty | device info byte 1, bit 3 |
 | Cleaning needed / replace Ionic Silver Stick | device state byte 3, bits 6 and 5 |

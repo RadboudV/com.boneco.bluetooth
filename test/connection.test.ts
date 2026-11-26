@@ -340,18 +340,11 @@ async function main(): Promise<void> {
   assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -71);
   ok('signal strength comes from a scan (find() reports rssi 0), at most once per interval');
 
-  fake.authAndService.value = Buffer.from([0xC4, 0x00]); // -60 dBm as the W400 reports it
-  const connectedSignal = await connection.run(key, async (session) => session.readSignalStrength());
-  assert.equal(connectedSignal, -60);
-  fake.authAndService.failingReads = 1;
-  assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -60, 'read failure keeps the last value');
-  fake.authAndService.notify(Buffer.from([0xBA, 0x00])); // -70 dBm notification
-  assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -70, 'notifications after a failed read');
-  fake.authAndService.value = Buffer.alloc(0);
-  ok('while connected the signal comes from the W400 report (read, else notifications)');
   assert.equal(toDbm('-63.4'), -63);
   assert.equal(toDbm(-90), -90);
   assert.equal(toDbm(0), null);
+  assert.equal(toDbm(-127), null, '-127 means no measurement');
+  assert.equal(toDbm(-126), -126);
   assert.equal(toDbm('n/a'), null);
   assert.equal(toDbm(undefined), null);
   ok('RSSI given as a string is parsed, 0 means unknown');
