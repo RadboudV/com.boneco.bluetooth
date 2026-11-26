@@ -1,6 +1,7 @@
 {
   "errors": {
-    "no_key": "Geen koppelsleutel opgeslagen. Gebruik Repareren om de W400 opnieuw te koppelen."
+    "no_key": "Geen koppelsleutel opgeslagen. Gebruik Repareren om de W400 opnieuw te koppelen.",
+    "key_rejected": "De W400 weigerde de opgeslagen koppelsleutel meerdere keren achter elkaar. Gebruik Repareren om opnieuw te koppelen."
   },
   "pair": {
     "intro": "Koppel je BONECO W400 (niet-SMART uitvoering) via Bluetooth. Zet de W400 tijdens het koppelen dicht bij Homey.",

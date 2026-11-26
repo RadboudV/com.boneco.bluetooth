@@ -76,6 +76,10 @@ class FakeW400 {
   silentConnections = 0;
   connections = 0;
   disconnects = 0;
+  /** The next N logins are refused although the key is right (the irregular refusals seen on hardware). */
+  refusedLogins = 0;
+  /** Send a second nonce right after the first, like a W400 restarting the login. */
+  doubleNonce = false;
   /** find() answers "Peripheral Not Found" while discover() still sees the W400. */
   findFails = false;
   /** Signal strength reported by the fake peripheral; undefined = Homey without updateRssi(). */
@@ -110,6 +114,10 @@ class FakeW400 {
       if (this.silentThisConnection) return;
       this.nonce = Buffer.concat([Buffer.from([0x01]), crypto.randomBytes(19)]);
       this.auth.notify(this.nonce);
+      if (this.doubleNonce) {
+        this.nonce = Buffer.concat([Buffer.from([0x01]), crypto.randomBytes(19)]);
+        this.auth.notify(this.nonce);
+      }
     };
     this.auth.onWrite = (data) => this.handleAuthWrite(data);
   }
@@ -135,7 +143,12 @@ class FakeW400 {
     } else if (data[0] === 0x05) {
       this.auth.notify(Buffer.concat([Buffer.from([0x06, 0x00, 0x00]), this.deviceKey, Buffer.from([0x00])]));
     } else if (data[0] === 0x03 && data[1] === 0x01) {
-      const valid = data.subarray(2, 18).equals(this.expected(1, this.deviceKey));
+      let valid = data.subarray(2, 18).equals(this.expected(1, this.deviceKey));
+      if (this.doubleNonce && !valid) return; // an answer to the old nonce is ignored
+      if (valid && this.refusedLogins > 0) {
+        this.refusedLogins--;
+        valid = false;
+      }
       this.auth.notify(Buffer.from([0x04, valid ? 0x01 : 0x00, valid ? 0x02 : 0x01]));
     }
   }
@@ -335,6 +348,31 @@ async function main(): Promise<void> {
   assert.equal((await attConnection.run(key, async (session) => session.readState())).targetHumidity, 60);
   await attConnection.dispose();
   ok('a lasting ATT error names the failing step, and the next operation works again');
+
+  const loginConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  fake.refusedLogins = 1;
+  assert.equal((await loginConnection.run(key, async (session) => session.readInfo())).humidity, 41);
+  ok('a single refused login with the right key is retried and succeeds');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.refusedLogins = 2;
+  await assert.rejects(loginConnection.run(key, async () => undefined), /refused the login/);
+  fake.refusedLogins = 0;
+  ok('two refusals in a row are reported as a refused login');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.doubleNonce = true;
+  const loginLog: string[] = [];
+  const loggingConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => loginLog.push(args.join(' ')), FAST_TIMINGS);
+  loggingConnection.isDebugLogging = () => true;
+  assert.equal((await loggingConnection.run(key, async (session) => session.readInfo())).humidity, 41);
+  fake.doubleNonce = false;
+  assert.ok(loginLog.some((line) => line.startsWith('Login <- 01')), 'nonce logged');
+  assert.ok(loginLog.some((line) => line.startsWith('Login -> 0301')), 'login answer logged');
+  assert.ok(loginLog.some((line) => line.includes('newest')), 'second nonce noticed');
+  await loggingConnection.dispose();
+  await loginConnection.dispose();
+  ok('a second nonce is answered with the newest one, and login messages are logged');
 
   await Promise.all([
     connection.run(key, async (session) => session.readState()),

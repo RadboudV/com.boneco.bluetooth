@@ -1,5 +1,7 @@
 import Homey from 'homey';
-import { BonecoConnection, BleManagerLike, ConnectedSession } from '../../lib/connection';
+import {
+  AuthRejectedError, BonecoConnection, BleManagerLike, ConnectedSession,
+} from '../../lib/connection';
 import {
   BluetoothModuleInfo, DeviceInfo, DeviceState, MODE_IDS, modeStatusFromId,
 } from '../../lib/protocol';
@@ -52,6 +54,8 @@ export default class BonecoW400Device extends Homey.Device {
   private connection!: BonecoConnection;
   private pollTimer?: NodeJS.Timeout;
   private consecutiveFailures = 0;
+  /** Polls in a row in which the W400 refused the login (each already retried once). */
+  private consecutiveLoginRefusals = 0;
   private stopped = false;
   /** The Bluetooth module versions are read once after start-up (they only change with a firmware update). */
   private moduleInfoRead = false;
@@ -110,6 +114,7 @@ export default class BonecoW400Device extends Homey.Device {
       this.log.bind(this),
     );
     connection.setStayConnected(this.stayConnected);
+    connection.isDebugLogging = () => this.getSetting('debug_logging') === true;
     connection.onConnectionDropped = () => {
       // Only reconnect right away when the user wants a permanent connection.
       if (this.stayConnected && !this.stopped) this.schedulePoll(RECONNECT_AFTER_DROP_MS);
@@ -224,13 +229,19 @@ export default class BonecoW400Device extends Homey.Device {
         }
       });
       this.consecutiveFailures = 0;
+      this.consecutiveLoginRefusals = 0;
       if (!this.getAvailable()) await this.setAvailable();
     } catch (error) {
       this.consecutiveFailures++;
+      this.consecutiveLoginRefusals = error instanceof AuthRejectedError ? this.consecutiveLoginRefusals + 1 : 0;
       const message = error instanceof Error ? error.message : String(error);
       this.error(`Bluetooth operation failed (${this.consecutiveFailures}x): ${message}`);
       if (this.consecutiveFailures >= FAILURES_BEFORE_UNAVAILABLE) {
-        await this.setUnavailable(message).catch(this.error.bind(this));
+        // Only advise a repair when every recent attempt was a refused login.
+        const unavailableMessage = this.consecutiveLoginRefusals >= FAILURES_BEFORE_UNAVAILABLE
+          ? this.homey.__('errors.key_rejected')
+          : message;
+        await this.setUnavailable(unavailableMessage).catch(this.error.bind(this));
       }
       throw error;
     }

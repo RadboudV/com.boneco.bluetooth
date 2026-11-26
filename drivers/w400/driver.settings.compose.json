@@ -46,8 +46,8 @@
           "nl": "Ruwe Bluetooth-data loggen"
         },
         "hint": {
-          "en": "Writes the raw state and info bytes to the app log on every poll. Useful for troubleshooting.",
-          "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes naar de app-log. Handig bij problemen."
+          "en": "Writes the raw state and info bytes on every poll, and every login message to and from the W400, to the app log. Useful for troubleshooting.",
+          "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar de W400, naar de app-log. Handig bij problemen."
         },
         "value": false
       }

@@ -1,6 +1,7 @@
 {
   "errors": {
-    "no_key": "No pairing key stored. Use Repair to pair the W400 again."
+    "no_key": "No pairing key stored. Use Repair to pair the W400 again.",
+    "key_rejected": "The W400 refused the stored pairing key several times in a row. Use Repair to pair it again."
   },
   "pair": {
     "intro": "Pair your BONECO W400 (non-SMART edition) over Bluetooth. Keep the W400 close to Homey during pairing.",

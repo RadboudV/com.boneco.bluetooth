@@ -176,6 +176,8 @@ export class BonecoConnection {
   private stayConnected = false;
   /** Called when an open connection drops unexpectedly (not when the app disconnects itself). */
   onConnectionDropped?: () => void;
+  /** When this returns true, every login message to and from the W400 is logged (hex). */
+  isDebugLogging?: () => boolean;
   private readonly timings: ConnectionTimings;
 
   constructor(
@@ -343,7 +345,9 @@ export class BonecoConnection {
         return connection;
       } catch (error) {
         lastError = error;
-        if (error instanceof AuthRejectedError) throw error;
+        // A refused login is retried once on a new connection: the same key works on most attempts,
+        // so a single refusal is usually a glitch in the login exchange, not a wrong key.
+        if (error instanceof AuthRejectedError && attempt === 2) throw error;
         // After a Bluetooth error (ATT/GATT) the next attempt starts with a fresh scan; after a missing
         // nonce the cached advertisement is kept (the W400 was found, it just did not answer).
         if (error instanceof BluetoothStepError) this.cachedAdvertisement = undefined;
@@ -515,9 +519,20 @@ export class BonecoConnection {
       return pendingStates.shift() as AuthState;
     };
 
+    const debug = (direction: string, data: Buffer) => {
+      if (this.isDebugLogging?.()) this.log(`Login ${direction} ${data.toString('hex')}`);
+    };
+    const writeAuth = async (data: Buffer, what: string) => {
+      debug('->', data);
+      await withTimeout(characteristics.auth.write(data), step, what);
+    };
+
     let serviceSubscribed = false;
     await withTimeout(
-      characteristics.auth.subscribeToNotifications((data) => authSession.handleAuthNotification(data)),
+      characteristics.auth.subscribeToNotifications((data) => {
+        debug('<-', data);
+        authSession.handleAuthNotification(data);
+      }),
       step, 'Subscribing to login messages',
     );
     try {
@@ -528,14 +543,14 @@ export class BonecoConnection {
           case AuthState.AuthError:
             throw new AuthRejectedError(pairingCallbacks
               ? 'The W400 refused pairing. Is it in pairing mode (LED flashing blue)?'
-              : 'The W400 rejected the stored key. Repair the device to pair again.');
+              : `The W400 refused the login (nonces received: ${authSession.nonceCount})`);
           case AuthState.GotNonce:
             if (!pairingCallbacks) throw new AuthRejectedError('The W400 asked for pairing; repair the device');
             await withTimeout(characteristics.authAndService.subscribeToNotifications(
               (data) => authSession.handleServiceNotification(data),
             ), step, 'Subscribing to the button confirmation');
             serviceSubscribed = true;
-            await withTimeout(characteristics.auth.write(authSession.challengeResponse(0)), step, 'Pairing request');
+            await writeAuth(authSession.challengeResponse(0), 'Pairing request');
             break;
           case AuthState.ConfirmWaiting:
             pairingCallbacks?.onWaitingForButton();
@@ -545,10 +560,12 @@ export class BonecoConnection {
               await withTimeout(characteristics.authAndService.unsubscribeFromNotifications(), step, 'Unsubscribing');
               serviceSubscribed = false;
             }
-            await withTimeout(characteristics.auth.write(authSession.keyRequestBuffer()), step, 'Requesting the key');
+            await writeAuth(authSession.keyRequestBuffer(), 'Requesting the key');
             break;
           case AuthState.GotDeviceKey:
-            await withTimeout(characteristics.auth.write(authSession.challengeResponse(1)), step, 'Login');
+            if (authSession.nonceCount > 3) throw new BluetoothStepError('The W400 keeps restarting the login');
+            if (authSession.nonceCount > 1) this.log('The W400 sent a new nonce; answering with the newest one');
+            await writeAuth(authSession.challengeResponse(1), 'Login');
             break;
           case AuthState.AuthSuccess:
             return;
