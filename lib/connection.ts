@@ -34,16 +34,16 @@ export interface BlePeripheralLike {
   discoverAllServicesAndCharacteristics(): Promise<BleServiceLike[]>;
   disconnect(): Promise<void>;
   once?(event: 'disconnect', listener: () => void): unknown;
-  /** Signal strength of the open connection in dBm (Homey BlePeripheral). */
-  rssi?: number;
-  updateRssi?(): Promise<number>;
+  /** Signal strength in dBm. Homey documents updateRssi() as returning a string, so both are parsed. */
+  rssi?: number | string;
+  updateRssi?(): Promise<number | string>;
 }
 
 export interface BleAdvertisementLike {
   uuid: string;
   address: string;
   localName?: string;
-  rssi?: number;
+  rssi?: number | string;
   connectable?: boolean;
   manufacturerData?: Buffer;
   connect(): Promise<BlePeripheralLike>;
@@ -135,6 +135,13 @@ export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, what: str
     timer = setTimeout(() => reject(new TimeoutError(`${what} timed out after ${timeoutMs} ms`)), timeoutMs);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Parse an RSSI value (number or numeric string) into dBm; null when missing or not plausible. */
+export function toDbm(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const dbm = Math.round(Number(value));
+  return Number.isFinite(dbm) && dbm < 0 && dbm >= -127 ? dbm : null;
 }
 
 function delay(milliseconds: number): Promise<void> {
@@ -299,7 +306,7 @@ export class BonecoConnection {
       } catch (error) {
         lastError = error;
         if (error instanceof AuthRejectedError) throw error;
-        this.cachedAdvertisement = undefined;
+        // The cached advertisement is kept: connect() drops it itself when connecting with it fails.
         this.log(`Connection attempt ${attempt} failed:`, errorMessage(error));
         if (attempt < 2) await delay(this.timings.retryDelayMs);
       }
@@ -313,10 +320,30 @@ export class BonecoConnection {
     if (connection) await this.disconnectPeripheral(connection.peripheral);
   }
 
+  /**
+   * Find the W400's advertisement. Homey's find() sometimes answers "Peripheral Not Found" although
+   * the W400 is in range (it advertises slowly, or the scan was short); a full scan is tried next.
+   */
+  private async locateAdvertisement(): Promise<BleAdvertisementLike> {
+    if (this.cachedAdvertisement) return this.cachedAdvertisement;
+    const findTimeoutMs = this.timings.findTimeoutMs;
+    try {
+      return await withTimeout(this.ble.find(this.peripheralUuid, findTimeoutMs), findTimeoutMs + 5_000, 'Finding the W400');
+    } catch (findError) {
+      this.log('find() did not return the W400, trying a full scan:', errorMessage(findError));
+      const advertisements = await withTimeout(
+        this.ble.discover(undefined, findTimeoutMs), findTimeoutMs + 5_000, 'Bluetooth scan',
+      );
+      const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
+      if (!advertisement) {
+        throw new Error('The W400 is not in Bluetooth range of Homey (Peripheral Not Found)');
+      }
+      return advertisement;
+    }
+  }
+
   private async connect(): Promise<{ peripheral: BlePeripheralLike; characteristics: Characteristics }> {
-    const advertisement = this.cachedAdvertisement
-      ?? await withTimeout(this.ble.find(this.peripheralUuid, this.timings.findTimeoutMs),
-        this.timings.findTimeoutMs + 5_000, 'Finding the W400');
+    const advertisement = await this.locateAdvertisement();
     let peripheral: BlePeripheralLike;
     try {
       peripheral = await withTimeout(advertisement.connect(), this.timings.stepTimeoutMs, 'Bluetooth connect');
@@ -378,18 +405,21 @@ export class BonecoConnection {
       readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
       readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
       readSignalStrength: async () => {
-        const isValid = (value: unknown): value is number => typeof value === 'number' && value < 0 && value > -127;
+        let measured: unknown;
         if (typeof peripheral.updateRssi === 'function') {
           try {
-            const measured = await withTimeout(peripheral.updateRssi(), step, 'Reading the signal strength');
-            if (isValid(measured)) return measured;
+            measured = await withTimeout(peripheral.updateRssi(), step, 'Reading the signal strength');
           } catch (error) {
             this.log('Could not read the signal strength:', errorMessage(error));
           }
         }
-        if (isValid(peripheral.rssi)) return peripheral.rssi;
-        const advertised = this.cachedAdvertisement?.rssi;
-        return isValid(advertised) ? advertised : null;
+        const candidates = { updateRssi: measured, peripheral: peripheral.rssi, advertisement: this.cachedAdvertisement?.rssi };
+        for (const value of Object.values(candidates)) {
+          const dbm = toDbm(value);
+          if (dbm !== null) return dbm;
+        }
+        this.log('No usable signal strength:', JSON.stringify(candidates));
+        return null;
       },
       readBluetoothModuleInfo: async () => {
         const result: BluetoothModuleInfo = {};

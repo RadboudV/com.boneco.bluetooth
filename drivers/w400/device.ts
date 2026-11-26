@@ -32,7 +32,8 @@ const CAPABILITIES = [
 /** Capabilities of earlier versions that are removed on start-up. */
 const OBSOLETE_CAPABILITIES = ['boneco_target_humidity'];
 
-const FAILURES_BEFORE_UNAVAILABLE = 3;
+/** Consecutive failed polls (15 s apart) before the device is shown as unavailable: about 1 minute. */
+const FAILURES_BEFORE_UNAVAILABLE = 5;
 const RETRY_AFTER_FAILURE_MS = 15_000;
 /** Give the W400 a moment to apply a write before reading the state back. */
 const SETTLE_AFTER_WRITE_MS = 500;
