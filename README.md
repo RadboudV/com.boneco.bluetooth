@@ -26,6 +26,10 @@ conditions for water tank empty and mode; actions to set mode and fan level, and
 
 ## How it talks to the W400
 
+With **Stay connected** (device setting, off by default) the connection stays open all the time and is
+re-opened 2 s after the W400 drops it; polls can then be as short as 10 s, but the BONECO phone app cannot
+connect. Without it:
+
 Each poll (default every 60 s) and each change runs on an authenticated connection. The connection stays
 open for 15 s after the last operation, so a burst of changes needs only one connect + login, and then
 disconnects: the W400 accepts one Bluetooth connection at a time, so between polls the BONECO phone app

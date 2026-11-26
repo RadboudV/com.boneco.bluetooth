@@ -1,6 +1,6 @@
 {
   "name": "nl.boneco.test",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Control the BONECO W400 air washer over Bluetooth",
   "main": "app.js",
   "scripts": {

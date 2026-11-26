@@ -35,6 +35,11 @@ const OBSOLETE_CAPABILITIES = ['boneco_target_humidity'];
 /** Consecutive failed polls (15 s apart) before the device is shown as unavailable: about 1 minute. */
 const FAILURES_BEFORE_UNAVAILABLE = 5;
 const RETRY_AFTER_FAILURE_MS = 15_000;
+/** With "Stay connected" on: reconnect this soon after the W400 dropped the connection. */
+const RECONNECT_AFTER_DROP_MS = 2_000;
+/** Shortest poll interval in seconds; the connection-per-poll mode needs more time per poll. */
+const MIN_POLL_INTERVAL_STAY_CONNECTED_S = 10;
+const MIN_POLL_INTERVAL_S = 30;
 /** Give the W400 a moment to apply a write before reading the state back. */
 const SETTLE_AFTER_WRITE_MS = 500;
 /**
@@ -59,11 +64,7 @@ export default class BonecoW400Device extends Homey.Device {
       if (!this.hasCapability(capability)) await this.addCapability(capability);
     }
 
-    this.connection = new BonecoConnection(
-      this.homey.ble as unknown as BleManagerLike,
-      this.getData().id,
-      this.log.bind(this),
-    );
+    this.connection = this.createConnection();
 
     // Debounced like ha-boneco: several slider/toggle changes within a second become one write.
     this.registerMultipleCapabilityListener(
@@ -87,8 +88,33 @@ export default class BonecoW400Device extends Homey.Device {
     await this.shutDown();
   }
 
-  async onSettings({ changedKeys }: { changedKeys: string[] }): Promise<void> {
-    if (changedKeys.includes('poll_interval')) this.schedulePoll(1000);
+  async onSettings({ newSettings, changedKeys }: {
+    newSettings: { [key: string]: unknown };
+    changedKeys: string[];
+  }): Promise<void> {
+    if (changedKeys.includes('stay_connected')) {
+      this.connection.setStayConnected(newSettings.stay_connected === true);
+      this.log(`Stay connected: ${newSettings.stay_connected === true ? 'on' : 'off'}`);
+    }
+    if (changedKeys.includes('poll_interval') || changedKeys.includes('stay_connected')) this.schedulePoll(1000);
+  }
+
+  private get stayConnected(): boolean {
+    return this.getSetting('stay_connected') === true;
+  }
+
+  private createConnection(): BonecoConnection {
+    const connection = new BonecoConnection(
+      this.homey.ble as unknown as BleManagerLike,
+      this.getData().id,
+      this.log.bind(this),
+    );
+    connection.setStayConnected(this.stayConnected);
+    connection.onConnectionDropped = () => {
+      // Only reconnect right away when the user wants a permanent connection.
+      if (this.stayConnected && !this.stopped) this.schedulePoll(RECONNECT_AFTER_DROP_MS);
+    };
+    return connection;
   }
 
   /** Called by the driver after a successful repair. */
@@ -108,11 +134,7 @@ export default class BonecoW400Device extends Homey.Device {
   async releaseConnection(): Promise<void> {
     this.stopPolling();
     await this.connection.dispose().catch(this.error.bind(this));
-    this.connection = new BonecoConnection(
-      this.homey.ble as unknown as BleManagerLike,
-      this.getData().id,
-      this.log.bind(this),
-    );
+    this.connection = this.createConnection();
   }
 
   // -------------------------------------------------------------------------
@@ -166,7 +188,8 @@ export default class BonecoW400Device extends Homey.Device {
   private schedulePoll(delayMs?: number): void {
     if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
     this.stopped = false;
-    const intervalMs = Math.max(30, Number(this.getSetting('poll_interval')) || 60) * 1000;
+    const minimumSeconds = this.stayConnected ? MIN_POLL_INTERVAL_STAY_CONNECTED_S : MIN_POLL_INTERVAL_S;
+    const intervalMs = Math.max(minimumSeconds, Number(this.getSetting('poll_interval')) || 60) * 1000;
     this.pollTimer = this.homey.setTimeout(() => this.poll(), delayMs ?? intervalMs);
   }
 

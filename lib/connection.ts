@@ -159,6 +159,10 @@ export class BonecoConnection {
   private cachedAdvertisement?: BleAdvertisementLike;
   private idleTimer?: NodeJS.Timeout;
   private disposed = false;
+  /** Keep the connection open between operations instead of disconnecting after the idle time. */
+  private stayConnected = false;
+  /** Called when an open connection drops unexpectedly (not when the app disconnects itself). */
+  onConnectionDropped?: () => void;
   private readonly timings: ConnectionTimings;
 
   constructor(
@@ -269,9 +273,19 @@ export class BonecoConnection {
     this.idleTimer = undefined;
   }
 
+  /**
+   * Stay connected: never disconnect on idle. The W400 accepts one Bluetooth connection at a time,
+   * so the BONECO phone app cannot connect while this is on.
+   */
+  setStayConnected(stayConnected: boolean): void {
+    this.stayConnected = stayConnected;
+    if (stayConnected) this.cancelIdleTimer();
+    else this.scheduleIdleClose();
+  }
+
   private scheduleIdleClose(): void {
     this.cancelIdleTimer();
-    if (!this.open || this.disposed) return;
+    if (!this.open || this.disposed || this.stayConnected) return;
     this.idleTimer = setTimeout(() => {
       this.enqueue(() => this.close()).catch(() => undefined);
     }, this.timings.idleDisconnectMs);
@@ -299,7 +313,10 @@ export class BonecoConnection {
           dropped: false,
         };
         peripheral.once?.('disconnect', () => {
+          if (connection.dropped || this.open !== connection) return;
           connection.dropped = true;
+          this.log('The W400 dropped the Bluetooth connection');
+          this.onConnectionDropped?.();
         });
         this.open = connection;
         return connection;

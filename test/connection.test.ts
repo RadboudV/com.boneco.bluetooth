@@ -293,6 +293,25 @@ async function main(): Promise<void> {
   fake.findFails = false;
   ok('falls back to a full scan when find() reports Peripheral Not Found');
 
+  const stayingConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  let dropNotifications = 0;
+  stayingConnection.onConnectionDropped = () => { dropNotifications++; };
+  stayingConnection.setStayConnected(true);
+  await stayingConnection.run(key, async (session) => session.readState());
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  assert.equal(stayingConnection.isConnected, true, 'no idle disconnect when staying connected');
+  fake.dropLink();
+  assert.equal(dropNotifications, 1, 'a dropped link is reported');
+  assert.equal(stayingConnection.isConnected, false);
+  await stayingConnection.run(key, async (session) => session.readState());
+  assert.equal(stayingConnection.isConnected, true, 'reconnects on the next operation');
+  stayingConnection.setStayConnected(false);
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  assert.equal(stayingConnection.isConnected, false, 'idle disconnect again after switching off');
+  assert.equal(dropNotifications, 1, 'own disconnects are not reported as drops');
+  await stayingConnection.dispose();
+  ok('stay connected: no idle disconnect, drop reported, switching off disconnects');
+
   await Promise.all([
     connection.run(key, async (session) => session.readState()),
     connection.run(key, async (session) => session.readInfo()),
