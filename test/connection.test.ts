@@ -6,7 +6,7 @@
 import assert from 'assert/strict';
 import crypto from 'crypto';
 import {
-  AuthRejectedError, BonecoConnection, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
+  AuthRejectedError, BonecoConnection, toDbm, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
   BleServiceLike, TimeoutError,
 } from '../lib/connection';
 import { DeviceState, UUIDS, normalizeUuid } from '../lib/protocol';
@@ -73,7 +73,7 @@ class FakeW400 {
   /** find() answers "Peripheral Not Found" while discover() still sees the W400. */
   findFails = false;
   /** Signal strength reported by the fake peripheral; undefined = Homey without updateRssi(). */
-  connectionRssi: number | undefined = -63;
+  connectionRssi: number | string | undefined = '-63';
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
   readonly authAndService = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicAuthAndService));
   readonly state = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceState));
@@ -144,7 +144,7 @@ class FakeW400 {
       uuid: 'peripheral-1',
       address: 'aa:bb:cc:dd:ee:ff',
       localName: 'W400',
-      rssi: -71,
+      rssi: '-71',
       manufacturerData: Buffer.alloc(0),
       connect: async () => {
         this.connections++;
@@ -154,7 +154,7 @@ class FakeW400 {
           discoverAllServicesAndCharacteristics: async () => services,
           disconnect: async () => { this.disconnects++; },
           once: (_event: 'disconnect', listener: () => void) => { this.disconnectListener = listener; },
-          updateRssi: this.connectionRssi === undefined ? undefined : async () => this.connectionRssi as number,
+          updateRssi: this.connectionRssi === undefined ? undefined : async () => this.connectionRssi as string,
         };
       },
     };
@@ -276,6 +276,12 @@ async function main(): Promise<void> {
   fake.connectionRssi = undefined;
   assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -71);
   ok('signal strength falls back to the advertisement RSSI');
+  assert.equal(toDbm('-63.4'), -63);
+  assert.equal(toDbm(-90), -90);
+  assert.equal(toDbm(0), null);
+  assert.equal(toDbm('n/a'), null);
+  assert.equal(toDbm(undefined), null);
+  ok('RSSI given as a string (as Homey documents updateRssi) is parsed');
 
   // A fresh connection object has no cached advertisement, like after an app restart.
   fake.findFails = true;

@@ -1,5 +1,5 @@
 import Homey from 'homey';
-import { AuthRejectedError, BonecoConnection, BleManagerLike } from '../../lib/connection';
+import { AuthRejectedError, BonecoConnection, BleManagerLike, toDbm } from '../../lib/connection';
 import { W400_DEVICE_TYPES } from '../../lib/protocol';
 import type BonecoW400Device from './device';
 
@@ -14,7 +14,7 @@ interface DiscoveredDevice {
   address: string;
   name: string;
   pairingActive: boolean;
-  rssi?: number;
+  rssi: number | null;
 }
 
 const WAIT_FOR_PAIRING_MODE_MS = 90_000;
@@ -86,7 +86,7 @@ module.exports = class BonecoW400Driver extends Homey.Driver {
           address: advertisement.address,
           name: advertisement.localName || 'BONECO',
           pairingActive: data.pairingActive,
-          rssi: advertisement.rssi,
+          rssi: toDbm(advertisement.rssi),
         }));
     });
 
