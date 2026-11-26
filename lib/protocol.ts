@@ -201,8 +201,10 @@ export class AuthSession {
   private deviceKey: Buffer;
   private currentState: AuthState = AuthState.WaitingForNonce;
   private currentAuthLevel = -1;
-  /** Number of nonces received in this login; more than one means the W400 restarted the login. */
+  /** Number of different nonces received in this login; more than one means the W400 restarted the login. */
   nonceCount = 0;
+  /** Number of times an already received nonce was delivered again. */
+  duplicateNonceCount = 0;
   private stateListener?: (state: AuthState) => void;
 
   constructor(deviceKeyHex = '') {
@@ -235,9 +237,14 @@ export class AuthSession {
   /** Notification on characteristicAuth. */
   handleAuthNotification(data: Buffer): void {
     if (data.length === 20 && data[0] === 0x01) {
+      // The same nonce delivered twice (Homey can hand a notification over more than once) needs no new answer.
+      if (this.nonce.equals(data)) {
+        this.duplicateNonceCount++;
+        return;
+      }
       this.nonce = Buffer.from(data);
       this.nonceCount++;
-      // A repeated nonce is reported again (force), so the login is answered with the newest nonce.
+      // A new, different nonce is reported again (force), so the login is answered with the newest nonce.
       this.setState(this.deviceKey.length > 0 ? AuthState.GotDeviceKey : AuthState.GotNonce, true);
     } else if (data.length >= 3 && data[0] === 0x04) {
       if (data[2] === 0x02) {

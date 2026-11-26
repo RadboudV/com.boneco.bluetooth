@@ -157,6 +157,10 @@ export function toDbm(value: unknown): number | null {
   return Number.isFinite(dbm) && dbm < 0 && dbm >= -127 ? dbm : null;
 }
 
+function describeNonces(authSession: AuthSession): string {
+  return `different nonces: ${authSession.nonceCount}, repeated deliveries: ${authSession.duplicateNonceCount}`;
+}
+
 function delay(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -519,8 +523,12 @@ export class BonecoConnection {
       return pendingStates.shift() as AuthState;
     };
 
+    // Every login message is kept, so a failed login can be logged in full even without debug logging.
+    const loginTrace: string[] = [];
     const debug = (direction: string, data: Buffer) => {
-      if (this.isDebugLogging?.()) this.log(`Login ${direction} ${data.toString('hex')}`);
+      const line = `+${Date.now() - startedAt}ms ${direction} ${data.toString('hex')}`;
+      if (loginTrace.length < 40) loginTrace.push(line);
+      if (this.isDebugLogging?.()) this.log(`Login ${line}`);
     };
     const writeAuth = async (data: Buffer, what: string) => {
       debug('->', data);
@@ -543,7 +551,7 @@ export class BonecoConnection {
           case AuthState.AuthError:
             throw new AuthRejectedError(pairingCallbacks
               ? 'The W400 refused pairing. Is it in pairing mode (LED flashing blue)?'
-              : `The W400 refused the login (nonces received: ${authSession.nonceCount})`);
+              : `The W400 refused the login (${describeNonces(authSession)})`);
           case AuthState.GotNonce:
             if (!pairingCallbacks) throw new AuthRejectedError('The W400 asked for pairing; repair the device');
             await withTimeout(characteristics.authAndService.subscribeToNotifications(
@@ -563,7 +571,9 @@ export class BonecoConnection {
             await writeAuth(authSession.keyRequestBuffer(), 'Requesting the key');
             break;
           case AuthState.GotDeviceKey:
-            if (authSession.nonceCount > 3) throw new BluetoothStepError('The W400 keeps restarting the login');
+            if (authSession.nonceCount > 5) {
+              throw new BluetoothStepError(`The W400 keeps restarting the login (${describeNonces(authSession)})`);
+            }
             if (authSession.nonceCount > 1) this.log('The W400 sent a new nonce; answering with the newest one');
             await writeAuth(authSession.challengeResponse(1), 'Login');
             break;
@@ -573,6 +583,9 @@ export class BonecoConnection {
             this.log('Unexpected auth state', state);
         }
       }
+    } catch (error) {
+      this.log(`Login failed: ${errorMessage(error)}. Login messages: ${loginTrace.join(' | ') || 'none'}`);
+      throw error;
     } finally {
       authSession.onStateChange(() => undefined);
       if (serviceSubscribed) {

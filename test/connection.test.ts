@@ -80,6 +80,10 @@ class FakeW400 {
   refusedLogins = 0;
   /** Send a second nonce right after the first, like a W400 restarting the login. */
   doubleNonce = false;
+  /** Deliver the same nonce twice, like Homey handing over one notification more than once. */
+  repeatNonce = false;
+  /** Keep sending new nonces, never accepting an answer. */
+  endlessNonces = false;
   /** find() answers "Peripheral Not Found" while discover() still sees the W400. */
   findFails = false;
   /** Signal strength reported by the fake peripheral; undefined = Homey without updateRssi(). */
@@ -114,6 +118,7 @@ class FakeW400 {
       if (this.silentThisConnection) return;
       this.nonce = Buffer.concat([Buffer.from([0x01]), crypto.randomBytes(19)]);
       this.auth.notify(this.nonce);
+      if (this.repeatNonce) this.auth.notify(this.nonce);
       if (this.doubleNonce) {
         this.nonce = Buffer.concat([Buffer.from([0x01]), crypto.randomBytes(19)]);
         this.auth.notify(this.nonce);
@@ -143,6 +148,11 @@ class FakeW400 {
     } else if (data[0] === 0x05) {
       this.auth.notify(Buffer.concat([Buffer.from([0x06, 0x00, 0x00]), this.deviceKey, Buffer.from([0x00])]));
     } else if (data[0] === 0x03 && data[1] === 0x01) {
+      if (this.endlessNonces) {
+        this.nonce = Buffer.concat([Buffer.from([0x01]), crypto.randomBytes(19)]);
+        this.auth.notify(this.nonce);
+        return;
+      }
       let valid = data.subarray(2, 18).equals(this.expected(1, this.deviceKey));
       if (this.doubleNonce && !valid) return; // an answer to the old nonce is ignored
       if (valid && this.refusedLogins > 0) {
@@ -367,12 +377,34 @@ async function main(): Promise<void> {
   loggingConnection.isDebugLogging = () => true;
   assert.equal((await loggingConnection.run(key, async (session) => session.readInfo())).humidity, 41);
   fake.doubleNonce = false;
-  assert.ok(loginLog.some((line) => line.startsWith('Login <- 01')), 'nonce logged');
-  assert.ok(loginLog.some((line) => line.startsWith('Login -> 0301')), 'login answer logged');
+  assert.ok(loginLog.some((line) => line.startsWith('Login +') && line.includes(' <- 01')), 'nonce logged');
+  assert.ok(loginLog.some((line) => line.startsWith('Login +') && line.includes(' -> 0301')), 'login answer logged');
   assert.ok(loginLog.some((line) => line.includes('newest')), 'second nonce noticed');
   await loggingConnection.dispose();
   await loginConnection.dispose();
   ok('a second nonce is answered with the newest one, and login messages are logged');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.repeatNonce = true;
+  const repeatLog: string[] = [];
+  const repeatConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => repeatLog.push(args.join(' ')), FAST_TIMINGS);
+  repeatConnection.isDebugLogging = () => true;
+  assert.equal((await repeatConnection.run(key, async (session) => session.readInfo())).humidity, 41);
+  fake.repeatNonce = false;
+  assert.equal(repeatLog.filter((line) => line.startsWith('Login +') && line.includes(' -> 0301')).length, 1,
+    'a nonce delivered twice is answered once');
+  await repeatConnection.dispose();
+  ok('the same nonce delivered twice is answered only once');
+
+  fake.endlessNonces = true;
+  const endlessLog: string[] = [];
+  const endlessConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => endlessLog.push(args.join(' ')), FAST_TIMINGS);
+  await assert.rejects(endlessConnection.run(key, async () => undefined), /keeps restarting the login \(different nonces: 6/);
+  fake.endlessNonces = false;
+  assert.ok(endlessLog.some((line) => line.startsWith('Login failed:') && line.includes('<- 01') && line.includes('-> 0301')),
+    'the login exchange is logged on failure without debug logging');
+  await endlessConnection.dispose();
+  ok('endless new nonces fail with counts, and the full login exchange is logged');
 
   await Promise.all([
     connection.run(key, async (session) => session.readState()),
