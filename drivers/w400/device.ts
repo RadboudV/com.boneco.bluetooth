@@ -39,6 +39,9 @@ const FAILURES_BEFORE_UNAVAILABLE = 5;
 const RETRY_AFTER_FAILURE_MS = 15_000;
 /** With "Stay connected" on: reconnect this soon after the W400 dropped the connection. */
 const RECONNECT_AFTER_DROP_MS = 2_000;
+/** Following the fan ramp-up after a change: read every second, at most this many times. */
+const FAN_RAMP_READ_INTERVAL_MS = 1_000;
+const FAN_RAMP_MAX_READS = 12;
 /** The "Last error" setting holds the error plus recent connection events, cut to this length. */
 const MAX_LAST_ERROR_LENGTH = 3_000;
 /** Shortest poll interval in seconds; the connection-per-poll mode needs more time per poll. */
@@ -59,6 +62,7 @@ export default class BonecoW400Device extends Homey.Device {
   /** Polls in a row in which the W400 refused the login (each already retried once). */
   private consecutiveLoginRefusals = 0;
   private stopped = false;
+  private followingFanRamp = false;
   /** The Bluetooth module versions are read once after start-up (they only change with a firmware update). */
   private moduleInfoRead = false;
 
@@ -268,6 +272,34 @@ export default class BonecoW400Device extends Homey.Device {
       await session.writeState(state);
       await this.settle();
     });
+    // The W400 ramps the fan up step by step (about one level per second) after switching on or
+    // changing the mode or fan level; follow it instead of waiting for the next poll.
+    const fanMayRamp = changes.onoff === true || changes.boneco_mode !== undefined || changes.boneco_fan_level !== undefined;
+    if (fanMayRamp) this.startFollowingFanRamp();
+  }
+
+  private startFollowingFanRamp(): void {
+    if (this.followingFanRamp || this.stopped) return;
+    this.followingFanRamp = true;
+    this.followFanRamp()
+      .catch((error) => this.log('Stopped following the fan ramp:', error instanceof Error ? error.message : error))
+      .finally(() => {
+        this.followingFanRamp = false;
+      });
+  }
+
+  /** Read the state every second until the fan level has been the same for two reads in a row. */
+  private async followFanRamp(): Promise<void> {
+    let previousLevel = this.getCapabilityValue('boneco_fan_level');
+    let unchangedReads = 0;
+    for (let read = 1; read <= FAN_RAMP_MAX_READS && !this.stopped; read++) {
+      await new Promise((resolve) => this.homey.setTimeout(resolve, FAN_RAMP_READ_INTERVAL_MS));
+      await this.withDevice(async () => undefined);
+      const level = this.getCapabilityValue('boneco_fan_level');
+      unchangedReads = level === previousLevel ? unchangedReads + 1 : 0;
+      if (unchangedReads >= 2) break;
+      previousLevel = level;
+    }
   }
 
   private async writeReminderReset(reminder: 'cleaning' | 'iss'): Promise<void> {

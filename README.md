@@ -20,13 +20,16 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 | Cleaning needed / replace Ionic Silver Stick | device state byte 3, bits 6 and 5 |
 | Days until cleaning | cleaning reminder date, bytes 12–15 |
 
+After switching on, or changing the mode or fan level, the app reads the state every second until the
+fan level is stable, because the W400 ramps the fan up step by step.
+
 Flow cards: triggers for water tank empty/refilled, cleaning due, target humidity changed and mode changed;
 conditions for water tank empty and mode; actions to set mode and fan level, and to reset the cleaning
 (14 days) and ISS (1 year) reminders. On/off, target humidity and child lock use Homey's standard cards.
 
 ## How it talks to the W400
 
-With **Stay connected** (device setting, off by default) the connection stays open all the time and is
+With **Stay connected** (device setting, on by default) the connection stays open all the time and is
 re-opened 2 s after the W400 drops it; polls can then be as short as 10 s, but the BONECO phone app cannot
 connect. Without it:
 

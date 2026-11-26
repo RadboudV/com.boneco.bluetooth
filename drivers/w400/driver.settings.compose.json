@@ -14,10 +14,10 @@
           "nl": "Verbonden blijven"
         },
         "hint": {
-          "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The W400 accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. When off, Homey disconnects 15 seconds after the last action.",
-          "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. De W400 accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
+          "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The W400 accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
+          "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. De W400 accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
         },
-        "value": false
+        "value": true
       },
       {
         "id": "poll_interval",
