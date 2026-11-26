@@ -201,6 +201,8 @@ export class AuthSession {
   private deviceKey: Buffer;
   private currentState: AuthState = AuthState.WaitingForNonce;
   private currentAuthLevel = -1;
+  /** Number of nonces received in this login; more than one means the W400 restarted the login. */
+  nonceCount = 0;
   private stateListener?: (state: AuthState) => void;
 
   constructor(deviceKeyHex = '') {
@@ -234,7 +236,9 @@ export class AuthSession {
   handleAuthNotification(data: Buffer): void {
     if (data.length === 20 && data[0] === 0x01) {
       this.nonce = Buffer.from(data);
-      this.setState(this.deviceKey.length > 0 ? AuthState.GotDeviceKey : AuthState.GotNonce);
+      this.nonceCount++;
+      // A repeated nonce is reported again (force), so the login is answered with the newest nonce.
+      this.setState(this.deviceKey.length > 0 ? AuthState.GotDeviceKey : AuthState.GotNonce, true);
     } else if (data.length >= 3 && data[0] === 0x04) {
       if (data[2] === 0x02) {
         this.currentAuthLevel = data[1];
@@ -278,8 +282,8 @@ export class AuthSession {
     return Buffer.concat([Buffer.from([0x03, authLevel]), encrypted, Buffer.from([0x00, 0x00])]);
   }
 
-  private setState(newState: AuthState): void {
-    if (this.currentState === newState) return;
+  private setState(newState: AuthState, force = false): void {
+    if (this.currentState === newState && !force) return;
     this.currentState = newState;
     this.stateListener?.(newState);
   }
