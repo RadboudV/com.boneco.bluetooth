@@ -1,14 +1,17 @@
 /*
  * Bluetooth connection to a BONECO W400 through Homey's BLE manager.
  *
- * Every operation follows the same pattern as ha-boneco: connect, authenticate,
- * do the work, disconnect. The W400 accepts only one Bluetooth connection at a time,
- * so staying disconnected between polls keeps the BONECO phone app usable.
+ * - Every Bluetooth step has its own timeout, so a stuck Homey BLE call can never hang the app.
+ * - After an operation the connection stays open for a short idle period, so a burst of changes
+ *   (slider moves, several flow actions) does not pay for a scan + connect + login each time.
+ *   After the idle period it disconnects, so the BONECO phone app can connect between polls.
+ * - Opening a connection is retried once: the W400 sometimes stays silent (no nonce) on the
+ *   first connection after the previous one was dropped.
  */
 
 import {
-  AuthSession, AuthState, DeviceInfo, DeviceState, UUIDS,
-  normalizeUuid, parseAdvertisement, parseDeviceInfo, parseDeviceName, AdvertisementData,
+  AuthSession, AuthState, BluetoothModuleInfo, DEVICE_INFORMATION_CHARACTERISTICS, DeviceInfo, DeviceState, UUIDS,
+  normalizeUuid, parseAdvertisement, parseDeviceInfo, parseDeviceName, parseTextCharacteristic, AdvertisementData,
 } from './protocol';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
@@ -30,6 +33,7 @@ export interface BleServiceLike {
 export interface BlePeripheralLike {
   discoverAllServicesAndCharacteristics(): Promise<BleServiceLike[]>;
   disconnect(): Promise<void>;
+  once?(event: 'disconnect', listener: () => void): unknown;
 }
 
 export interface BleAdvertisementLike {
@@ -57,6 +61,8 @@ export interface ConnectedSession {
   readName(): Promise<string>;
   readRawState(): Promise<Buffer>;
   readRawInfo(): Promise<Buffer>;
+  /** Versions from the standard Device Information Service; fields the W400 does not offer are left out. */
+  readBluetoothModuleInfo(): Promise<BluetoothModuleInfo>;
 }
 
 export interface PairingCallbacks {
@@ -64,9 +70,32 @@ export interface PairingCallbacks {
   onWaitingForButton(): void;
 }
 
-const NORMAL_AUTH_TIMEOUT_MS = 20_000;
-const PAIRING_AUTH_TIMEOUT_MS = 90_000;
-const FIND_TIMEOUT_MS = 15_000;
+export interface ConnectionTimings {
+  /** Timeout of one Bluetooth step (connect, read, write, subscribe, ...). */
+  stepTimeoutMs: number;
+  /** Timeout of the scan that finds the W400 before connecting. */
+  findTimeoutMs: number;
+  /** How long to wait for the nonce after subscribing to the auth characteristic. */
+  nonceTimeoutMs: number;
+  /** Login timeout once the nonce is there (normal connect). */
+  loginTimeoutMs: number;
+  /** Pairing timeout, including the wait for the button press. */
+  pairingTimeoutMs: number;
+  /** Disconnect after this much idle time. */
+  idleDisconnectMs: number;
+  /** Pause before the retry of a failed connection attempt. */
+  retryDelayMs: number;
+}
+
+export const DEFAULT_TIMINGS: ConnectionTimings = {
+  stepTimeoutMs: 8_000,
+  findTimeoutMs: 10_000,
+  nonceTimeoutMs: 6_000,
+  loginTimeoutMs: 8_000,
+  pairingTimeoutMs: 90_000,
+  idleDisconnectMs: 15_000,
+  retryDelayMs: 1_500,
+};
 
 interface Characteristics {
   auth: BleCharacteristicLike;
@@ -74,65 +103,145 @@ interface Characteristics {
   state: BleCharacteristicLike;
   info: BleCharacteristicLike;
   name: BleCharacteristicLike;
+  /** Optional standard Device Information Service characteristics. */
+  moduleInfo: Partial<Record<keyof BluetoothModuleInfo, BleCharacteristicLike>>;
+}
+
+interface OpenConnection {
+  peripheral: BlePeripheralLike;
+  characteristics: Characteristics;
+  session: ConnectedSession;
+  deviceKeyHex: string;
+  dropped: boolean;
+}
+
+export class TimeoutError extends Error {}
+
+/** The W400 answered, but refused the login or pairing; retrying will not help. */
+export class AuthRejectedError extends Error {}
+
+/** Reject when the promise does not settle in time (the underlying call is left to finish on its own). */
+export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimeoutError(`${what} timed out after ${timeoutMs} ms`)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export class BonecoConnection {
   /** Serialises operations: one Bluetooth connection at a time. */
   private queue: Promise<unknown> = Promise.resolve();
+  private open?: OpenConnection;
+  private cachedAdvertisement?: BleAdvertisementLike;
+  private idleTimer?: NodeJS.Timeout;
+  private disposed = false;
+  private readonly timings: ConnectionTimings;
 
   constructor(
     private readonly ble: BleManagerLike,
     private readonly peripheralUuid: string,
     private readonly log: Logger,
-  ) {}
+    timings: Partial<ConnectionTimings> = {},
+  ) {
+    this.timings = { ...DEFAULT_TIMINGS, ...timings };
+  }
 
   /** Scan for BONECO devices that advertise the BONECO manufacturer data. */
   static async discoverDevices(ble: BleManagerLike, timeoutMs = 10_000):
     Promise<Array<{ advertisement: BleAdvertisementLike; data: AdvertisementData }>> {
-    const advertisements = await ble.discover(undefined, timeoutMs);
+    const advertisements = await withTimeout(ble.discover(undefined, timeoutMs), timeoutMs + 5_000, 'Bluetooth scan');
     return advertisements
       .map((advertisement) => ({ advertisement, data: parseAdvertisement(advertisement.manufacturerData) }))
       .filter((entry) => entry.data.isBonecoDevice);
   }
 
-  async findAdvertisement(): Promise<{ advertisement: BleAdvertisementLike; data: AdvertisementData }> {
-    const advertisement = await this.ble.find(this.peripheralUuid, FIND_TIMEOUT_MS);
-    return { advertisement, data: parseAdvertisement(advertisement.manufacturerData) };
+  /** Fresh scan for this W400 (used while waiting for pairing mode). */
+  async scanForDevice(scanMs = 3_000): Promise<AdvertisementData | undefined> {
+    const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + 5_000, 'Bluetooth scan');
+    const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
+    if (!advertisement) return undefined;
+    this.cachedAdvertisement = advertisement;
+    return parseAdvertisement(advertisement.manufacturerData);
   }
 
-  /** Connect, authenticate with the stored key, run the work, disconnect. */
+  /** Manufacturer data of the most recent advertisement seen for this W400. */
+  get lastAdvertisementData(): AdvertisementData | undefined {
+    return this.cachedAdvertisement ? parseAdvertisement(this.cachedAdvertisement.manufacturerData) : undefined;
+  }
+
+  get isConnected(): boolean {
+    return this.open !== undefined && !this.open.dropped;
+  }
+
+  /**
+   * Run work on an authenticated connection (opened when needed, kept open for a short idle time).
+   * If the work fails on a connection that was already open, it is retried once on a fresh one;
+   * the work must therefore be safe to repeat (reads, and writes of a complete state, are).
+   */
   run<T>(deviceKeyHex: string, work: (session: ConnectedSession) => Promise<T>): Promise<T> {
     if (!deviceKeyHex) return Promise.reject(new Error('No pairing key stored; repair the device'));
     return this.enqueue(async () => {
-      const { peripheral, characteristics } = await this.connect();
+      this.cancelIdleTimer();
       try {
-        await this.authorize(characteristics, new AuthSession(deviceKeyHex), NORMAL_AUTH_TIMEOUT_MS);
-        return await work(this.createSession(characteristics));
+        const reused = this.isConnected && this.open?.deviceKeyHex === deviceKeyHex;
+        try {
+          const connection = await this.ensureOpen(deviceKeyHex);
+          return await work(connection.session);
+        } catch (error) {
+          await this.close();
+          if (!reused || error instanceof AuthRejectedError) throw error;
+          this.log('Operation failed on an existing connection, retrying on a new one:', errorMessage(error));
+          const connection = await this.ensureOpen(deviceKeyHex);
+          return await work(connection.session);
+        }
+      } catch (error) {
+        await this.close();
+        throw error;
       } finally {
-        await this.safeDisconnect(peripheral);
+        this.scheduleIdleClose();
       }
     });
   }
 
   /**
-   * First-time pairing. The W400 must be in pairing mode (power button held 7 s, LED flashes blue);
+   * First-time pairing. Call when the W400 is in pairing mode (power button held 7 s, LED flashes blue);
    * the user then confirms by pressing the power button once. Returns the new device key (hex).
    */
   pair(callbacks: PairingCallbacks): Promise<{ deviceKeyHex: string; name: string; info: DeviceInfo }> {
     return this.enqueue(async () => {
+      this.cancelIdleTimer();
+      await this.close();
       const { peripheral, characteristics } = await this.connect();
       try {
         const authSession = new AuthSession();
-        await this.authorize(characteristics, authSession, PAIRING_AUTH_TIMEOUT_MS, callbacks);
+        await this.authorize(characteristics, authSession, this.timings.pairingTimeoutMs, callbacks);
         const session = this.createSession(characteristics);
         const name = await session.readName();
         const info = await session.readInfo();
         return { deviceKeyHex: authSession.deviceKeyHex, name, info };
       } finally {
-        await this.safeDisconnect(peripheral);
+        await this.disconnectPeripheral(peripheral);
       }
     });
   }
+
+  /** Disconnect and stop timers (device deleted / app stopping). */
+  async dispose(): Promise<void> {
+    this.disposed = true;
+    this.cancelIdleTimer();
+    await this.close();
+  }
+
+  // -------------------------------------------------------------------------
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.queue.then(operation, operation);
@@ -140,14 +249,80 @@ export class BonecoConnection {
     return result;
   }
 
+  private cancelIdleTimer(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+  }
+
+  private scheduleIdleClose(): void {
+    this.cancelIdleTimer();
+    if (!this.open || this.disposed) return;
+    this.idleTimer = setTimeout(() => {
+      this.enqueue(() => this.close()).catch(() => undefined);
+    }, this.timings.idleDisconnectMs);
+  }
+
+  private async ensureOpen(deviceKeyHex: string): Promise<OpenConnection> {
+    if (this.open && !this.open.dropped && this.open.deviceKeyHex === deviceKeyHex) return this.open;
+    await this.close();
+
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const { peripheral, characteristics } = await this.connect();
+        try {
+          await this.authorize(characteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
+        } catch (error) {
+          await this.disconnectPeripheral(peripheral);
+          throw error;
+        }
+        const connection: OpenConnection = {
+          peripheral,
+          characteristics,
+          session: this.createSession(characteristics),
+          deviceKeyHex,
+          dropped: false,
+        };
+        peripheral.once?.('disconnect', () => {
+          connection.dropped = true;
+        });
+        this.open = connection;
+        return connection;
+      } catch (error) {
+        lastError = error;
+        if (error instanceof AuthRejectedError) throw error;
+        this.cachedAdvertisement = undefined;
+        this.log(`Connection attempt ${attempt} failed:`, errorMessage(error));
+        if (attempt < 2) await delay(this.timings.retryDelayMs);
+      }
+    }
+    throw lastError;
+  }
+
+  private async close(): Promise<void> {
+    const connection = this.open;
+    this.open = undefined;
+    if (connection) await this.disconnectPeripheral(connection.peripheral);
+  }
+
   private async connect(): Promise<{ peripheral: BlePeripheralLike; characteristics: Characteristics }> {
-    const { advertisement } = await this.findAdvertisement();
-    const peripheral = await advertisement.connect();
+    const advertisement = this.cachedAdvertisement
+      ?? await withTimeout(this.ble.find(this.peripheralUuid, this.timings.findTimeoutMs),
+        this.timings.findTimeoutMs + 5_000, 'Finding the W400');
+    let peripheral: BlePeripheralLike;
     try {
-      const services = await peripheral.discoverAllServicesAndCharacteristics();
+      peripheral = await withTimeout(advertisement.connect(), this.timings.stepTimeoutMs, 'Bluetooth connect');
+    } catch (error) {
+      this.cachedAdvertisement = undefined;
+      throw error;
+    }
+    this.cachedAdvertisement = advertisement;
+    try {
+      const services = await withTimeout(peripheral.discoverAllServicesAndCharacteristics(),
+        this.timings.stepTimeoutMs, 'Service discovery');
       return { peripheral, characteristics: await this.mapCharacteristics(services) };
     } catch (error) {
-      await this.safeDisconnect(peripheral);
+      await this.disconnectPeripheral(peripheral);
       throw error;
     }
   }
@@ -157,7 +332,7 @@ export class BonecoConnection {
     for (const service of services) {
       const characteristics = service.characteristics && service.characteristics.length > 0
         ? service.characteristics
-        : await service.discoverCharacteristics();
+        : await withTimeout(service.discoverCharacteristics(), this.timings.stepTimeoutMs, 'Characteristic discovery');
       for (const characteristic of characteristics) {
         byUuid.set(normalizeUuid(characteristic.uuid), characteristic);
       }
@@ -167,25 +342,46 @@ export class BonecoConnection {
       if (!characteristic) throw new Error(`Characteristic ${uuid} not found; is this a W400 (non-SMART)?`);
       return characteristic;
     };
+    const moduleInfo: Characteristics['moduleInfo'] = {};
+    for (const [field, uuid] of Object.entries(DEVICE_INFORMATION_CHARACTERISTICS)) {
+      const characteristic = byUuid.get(uuid);
+      if (characteristic) moduleInfo[field as keyof BluetoothModuleInfo] = characteristic;
+    }
     return {
       auth: pick(UUIDS.characteristicAuth),
       authAndService: pick(UUIDS.characteristicAuthAndService),
       state: pick(UUIDS.characteristicDeviceState),
       info: pick(UUIDS.characteristicDeviceInfo),
       name: pick(UUIDS.characteristicDeviceName),
+      moduleInfo,
     };
   }
 
   private createSession(characteristics: Characteristics): ConnectedSession {
+    const step = this.timings.stepTimeoutMs;
+    const read = (characteristic: BleCharacteristicLike, what: string) => withTimeout(characteristic.read(), step, what);
     return {
-      readRawState: () => characteristics.state.read(),
-      readRawInfo: () => characteristics.info.read(),
-      readState: async () => new DeviceState(await characteristics.state.read()),
+      readRawState: () => read(characteristics.state, 'Reading the state'),
+      readRawInfo: () => read(characteristics.info, 'Reading the device info'),
+      readState: async () => new DeviceState(await read(characteristics.state, 'Reading the state')),
       writeState: async (state: DeviceState) => {
-        await characteristics.state.write(state.toBuffer());
+        await withTimeout(characteristics.state.write(state.toBuffer()), step, 'Writing the state');
       },
-      readInfo: async () => parseDeviceInfo(await characteristics.info.read()),
-      readName: async () => parseDeviceName(await characteristics.name.read()),
+      readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
+      readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
+      readBluetoothModuleInfo: async () => {
+        const result: BluetoothModuleInfo = {};
+        for (const [field, characteristic] of Object.entries(characteristics.moduleInfo)) {
+          try {
+            result[field as keyof BluetoothModuleInfo] = parseTextCharacteristic(
+              await read(characteristic, `Reading ${field}`),
+            );
+          } catch (error) {
+            this.log(`Could not read ${field}:`, errorMessage(error));
+          }
+        }
+        return result;
+      },
     };
   }
 
@@ -196,6 +392,7 @@ export class BonecoConnection {
     timeoutMs: number,
     pairingCallbacks?: PairingCallbacks,
   ): Promise<void> {
+    const step = this.timings.stepTimeoutMs;
     const pendingStates: AuthState[] = [];
     let wakeUp: (() => void) | undefined;
     authSession.onStateChange((state) => {
@@ -203,11 +400,17 @@ export class BonecoConnection {
       wakeUp?.();
     });
 
-    const deadline = Date.now() + timeoutMs;
+    const startedAt = Date.now();
     const nextState = async (): Promise<AuthState> => {
       while (pendingStates.length === 0) {
+        const waitingForNonce = authSession.state === AuthState.WaitingForNonce;
+        const deadline = startedAt + (waitingForNonce ? this.timings.nonceTimeoutMs : timeoutMs);
         const remaining = deadline - Date.now();
-        if (remaining <= 0) throw new Error(`Authentication timed out in state ${AuthState[authSession.state]}`);
+        if (remaining <= 0) {
+          throw new TimeoutError(waitingForNonce
+            ? 'The W400 did not start the login (no nonce received). Is the BONECO app connected to it?'
+            : `Login timed out in state ${AuthState[authSession.state]}`);
+        }
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, remaining);
           wakeUp = () => {
@@ -221,34 +424,39 @@ export class BonecoConnection {
     };
 
     let serviceSubscribed = false;
-    await characteristics.auth.subscribeToNotifications((data) => authSession.handleAuthNotification(data));
+    await withTimeout(
+      characteristics.auth.subscribeToNotifications((data) => authSession.handleAuthNotification(data)),
+      step, 'Subscribing to login messages',
+    );
     try {
       for (;;) {
         const state = await nextState();
         this.log('Auth state', AuthState[state]);
         switch (state) {
           case AuthState.AuthError:
-            throw new Error('The W400 rejected authentication (key no longer valid? Repair the device)');
+            throw new AuthRejectedError(pairingCallbacks
+              ? 'The W400 refused pairing. Is it in pairing mode (LED flashing blue)?'
+              : 'The W400 rejected the stored key. Repair the device to pair again.');
           case AuthState.GotNonce:
-            if (!pairingCallbacks) throw new Error('The W400 asked for pairing; repair the device');
-            await characteristics.authAndService.subscribeToNotifications(
+            if (!pairingCallbacks) throw new AuthRejectedError('The W400 asked for pairing; repair the device');
+            await withTimeout(characteristics.authAndService.subscribeToNotifications(
               (data) => authSession.handleServiceNotification(data),
-            );
+            ), step, 'Subscribing to the button confirmation');
             serviceSubscribed = true;
-            await characteristics.auth.write(authSession.challengeResponse(0));
+            await withTimeout(characteristics.auth.write(authSession.challengeResponse(0)), step, 'Pairing request');
             break;
           case AuthState.ConfirmWaiting:
             pairingCallbacks?.onWaitingForButton();
             break;
           case AuthState.Confirmed:
             if (serviceSubscribed) {
-              await characteristics.authAndService.unsubscribeFromNotifications();
+              await withTimeout(characteristics.authAndService.unsubscribeFromNotifications(), step, 'Unsubscribing');
               serviceSubscribed = false;
             }
-            await characteristics.auth.write(authSession.keyRequestBuffer());
+            await withTimeout(characteristics.auth.write(authSession.keyRequestBuffer()), step, 'Requesting the key');
             break;
           case AuthState.GotDeviceKey:
-            await characteristics.auth.write(authSession.challengeResponse(1));
+            await withTimeout(characteristics.auth.write(authSession.challengeResponse(1)), step, 'Login');
             break;
           case AuthState.AuthSuccess:
             return;
@@ -259,17 +467,20 @@ export class BonecoConnection {
     } finally {
       authSession.onStateChange(() => undefined);
       if (serviceSubscribed) {
-        await characteristics.authAndService.unsubscribeFromNotifications().catch(() => undefined);
+        await withTimeout(characteristics.authAndService.unsubscribeFromNotifications(), step, 'Unsubscribing')
+          .catch(() => undefined);
       }
-      await characteristics.auth.unsubscribeFromNotifications().catch(() => undefined);
+      await withTimeout(characteristics.auth.unsubscribeFromNotifications(), step, 'Unsubscribing')
+        .catch(() => undefined);
     }
   }
 
-  private async safeDisconnect(peripheral: BlePeripheralLike): Promise<void> {
+  private async disconnectPeripheral(peripheral: BlePeripheralLike): Promise<void> {
     try {
-      await peripheral.disconnect();
+      await withTimeout(peripheral.disconnect(), this.timings.stepTimeoutMs, 'Disconnect');
     } catch (error) {
-      this.log('Disconnect failed (ignored):', error instanceof Error ? error.message : error);
+      this.log('Disconnect failed (ignored):', errorMessage(error));
     }
   }
 }
+

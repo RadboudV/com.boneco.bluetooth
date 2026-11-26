@@ -4,11 +4,16 @@
     "nl": "W400 luchtwasser"
   },
   "class": "humidifier",
-  "platforms": ["local"],
-  "connectivity": ["ble"],
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "ble"
+  ],
   "capabilities": [
     "onoff",
-    "boneco_target_humidity",
+    "target_humidity",
+    "boneco_humidity_setpoint",
     "measure_humidity",
     "measure_temperature",
     "boneco_mode",
@@ -20,8 +25,18 @@
     "boneco_days_until_cleaning"
   ],
   "capabilitiesOptions": {
+    "target_humidity": {
+      "min": 0.3,
+      "max": 0.7,
+      "step": 0.05,
+      "decimals": 2,
+      "insights": false
+    },
     "locked": {
-      "title": { "en": "Child lock", "nl": "Kinderslot" },
+      "title": {
+        "en": "Child lock",
+        "nl": "Kinderslot"
+      },
       "insights": false
     }
   },
@@ -31,9 +46,13 @@
     "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
   },
   "pair": [
-    { "id": "pair_w400" }
+    {
+      "id": "pair_w400"
+    }
   ],
   "repair": [
-    { "id": "pair_w400" }
+    {
+      "id": "repair_w400"
+    }
   ]
 }
