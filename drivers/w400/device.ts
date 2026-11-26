@@ -1,7 +1,7 @@
 import Homey from 'homey';
 import { BonecoConnection, BleManagerLike, ConnectedSession } from '../../lib/connection';
 import {
-  DeviceInfo, DeviceState, MODE_IDS, modeStatusFromId,
+  BluetoothModuleInfo, DeviceInfo, DeviceState, MODE_IDS, modeStatusFromId,
 } from '../../lib/protocol';
 
 /** Capability values the user (or a flow) can change. target_humidity is a fraction (0.30–0.70). */
@@ -16,6 +16,7 @@ export interface RequestedChanges {
 const CAPABILITIES = [
   'onoff',
   'target_humidity',
+  'boneco_humidity_setpoint',
   'measure_humidity',
   'measure_temperature',
   'boneco_mode',
@@ -45,6 +46,8 @@ export default class BonecoW400Device extends Homey.Device {
   private pollTimer?: NodeJS.Timeout;
   private consecutiveFailures = 0;
   private stopped = false;
+  /** The Bluetooth module versions are read once after start-up (they only change with a firmware update). */
+  private moduleInfoRead = false;
 
   async onInit(): Promise<void> {
     for (const capability of OBSOLETE_CAPABILITIES) {
@@ -189,6 +192,10 @@ export default class BonecoW400Device extends Homey.Device {
           this.log(`state=${rawState.toString('hex')} info=${rawInfo.toString('hex')}`);
         }
         await this.updateFromDevice(new DeviceState(rawState), await session.readInfo());
+        if (!this.moduleInfoRead) {
+          await this.updateModuleInfoSettings(await session.readBluetoothModuleInfo());
+          this.moduleInfoRead = true;
+        }
       });
       this.consecutiveFailures = 0;
       if (!this.getAvailable()) await this.setAvailable();
@@ -250,6 +257,8 @@ export default class BonecoW400Device extends Homey.Device {
 
     await this.setValue('onoff', state.enabled);
     await this.setValue('target_humidity', state.targetHumidity / 100);
+    // Homey shows target_humidity as a fraction (0.6 %) outside the slider; this sensor shows 60 %.
+    await this.setValue('boneco_humidity_setpoint', state.targetHumidity);
     await this.setValue('boneco_mode', mode);
     await this.setValue('boneco_fan_level', state.fanLevel >= 1 ? state.fanLevel : null);
     await this.setValue('locked', state.locked);
@@ -283,12 +292,27 @@ export default class BonecoW400Device extends Homey.Device {
   }
 
   private async updateInfoSettings(info: DeviceInfo): Promise<void> {
-    const wanted: Record<string, string> = {
+    await this.updateLabelSettings({
       firmware_version: info.softwareVersion,
       hardware_version: info.hardwareVersion,
       serial_number: String(info.serialNumber),
       bluetooth_address: this.getStoreValue('address') || '-',
-    };
+      advertised_version: this.connection.lastAdvertisementData?.softwareVersion ?? '-',
+    });
+  }
+
+  private async updateModuleInfoSettings(moduleInfo: BluetoothModuleInfo): Promise<void> {
+    this.log('Bluetooth module info:', JSON.stringify(moduleInfo));
+    await this.updateLabelSettings({
+      ble_firmware_revision: moduleInfo.firmwareRevision || '-',
+      ble_software_revision: moduleInfo.softwareRevision || '-',
+      ble_hardware_revision: moduleInfo.hardwareRevision || '-',
+      ble_model_number: [moduleInfo.manufacturerName, moduleInfo.modelNumber].filter(Boolean).join(' ') || '-',
+    });
+  }
+
+  /** Write label settings, only the ones that changed. */
+  private async updateLabelSettings(wanted: Record<string, string>): Promise<void> {
     const changed: Record<string, string> = {};
     for (const [key, value] of Object.entries(wanted)) {
       if (this.getSetting(key) !== value) changed[key] = value;

@@ -10,8 +10,8 @@
  */
 
 import {
-  AuthSession, AuthState, DeviceInfo, DeviceState, UUIDS,
-  normalizeUuid, parseAdvertisement, parseDeviceInfo, parseDeviceName, AdvertisementData,
+  AuthSession, AuthState, BluetoothModuleInfo, DEVICE_INFORMATION_CHARACTERISTICS, DeviceInfo, DeviceState, UUIDS,
+  normalizeUuid, parseAdvertisement, parseDeviceInfo, parseDeviceName, parseTextCharacteristic, AdvertisementData,
 } from './protocol';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
@@ -61,6 +61,8 @@ export interface ConnectedSession {
   readName(): Promise<string>;
   readRawState(): Promise<Buffer>;
   readRawInfo(): Promise<Buffer>;
+  /** Versions from the standard Device Information Service; fields the W400 does not offer are left out. */
+  readBluetoothModuleInfo(): Promise<BluetoothModuleInfo>;
 }
 
 export interface PairingCallbacks {
@@ -101,6 +103,8 @@ interface Characteristics {
   state: BleCharacteristicLike;
   info: BleCharacteristicLike;
   name: BleCharacteristicLike;
+  /** Optional standard Device Information Service characteristics. */
+  moduleInfo: Partial<Record<keyof BluetoothModuleInfo, BleCharacteristicLike>>;
 }
 
 interface OpenConnection {
@@ -167,6 +171,11 @@ export class BonecoConnection {
     if (!advertisement) return undefined;
     this.cachedAdvertisement = advertisement;
     return parseAdvertisement(advertisement.manufacturerData);
+  }
+
+  /** Manufacturer data of the most recent advertisement seen for this W400. */
+  get lastAdvertisementData(): AdvertisementData | undefined {
+    return this.cachedAdvertisement ? parseAdvertisement(this.cachedAdvertisement.manufacturerData) : undefined;
   }
 
   get isConnected(): boolean {
@@ -333,12 +342,18 @@ export class BonecoConnection {
       if (!characteristic) throw new Error(`Characteristic ${uuid} not found; is this a W400 (non-SMART)?`);
       return characteristic;
     };
+    const moduleInfo: Characteristics['moduleInfo'] = {};
+    for (const [field, uuid] of Object.entries(DEVICE_INFORMATION_CHARACTERISTICS)) {
+      const characteristic = byUuid.get(uuid);
+      if (characteristic) moduleInfo[field as keyof BluetoothModuleInfo] = characteristic;
+    }
     return {
       auth: pick(UUIDS.characteristicAuth),
       authAndService: pick(UUIDS.characteristicAuthAndService),
       state: pick(UUIDS.characteristicDeviceState),
       info: pick(UUIDS.characteristicDeviceInfo),
       name: pick(UUIDS.characteristicDeviceName),
+      moduleInfo,
     };
   }
 
@@ -354,6 +369,19 @@ export class BonecoConnection {
       },
       readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
       readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
+      readBluetoothModuleInfo: async () => {
+        const result: BluetoothModuleInfo = {};
+        for (const [field, characteristic] of Object.entries(characteristics.moduleInfo)) {
+          try {
+            result[field as keyof BluetoothModuleInfo] = parseTextCharacteristic(
+              await read(characteristic, `Reading ${field}`),
+            );
+          } catch (error) {
+            this.log(`Could not read ${field}:`, errorMessage(error));
+          }
+        }
+        return result;
+      },
     };
   }
 

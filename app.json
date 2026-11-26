@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.boneco.test",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "compatibility": ">=12.2.0",
   "sdk": 3,
   "platforms": [
@@ -128,6 +128,24 @@
       "uiComponent": "slider",
       "icon": "/assets/icons/fan.svg"
     },
+    "boneco_humidity_setpoint": {
+      "type": "number",
+      "title": {
+        "en": "Humidity setpoint",
+        "nl": "Ingestelde luchtvochtigheid"
+      },
+      "units": {
+        "en": "%"
+      },
+      "min": 0,
+      "max": 100,
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": true,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/humidity.svg"
+    },
     "boneco_mode": {
       "type": "enum",
       "title": {
@@ -187,6 +205,7 @@
       "capabilities": [
         "onoff",
         "target_humidity",
+        "boneco_humidity_setpoint",
         "measure_humidity",
         "measure_temperature",
         "boneco_mode",
@@ -202,7 +221,8 @@
           "min": 0.3,
           "max": 0.7,
           "step": 0.05,
-          "decimals": 2
+          "decimals": 2,
+          "insights": false
         },
         "locked": {
           "title": {
@@ -280,8 +300,8 @@
               "id": "firmware_version",
               "type": "label",
               "label": {
-                "en": "Firmware version",
-                "nl": "Firmwareversie"
+                "en": "Firmware version (device)",
+                "nl": "Firmwareversie (apparaat)"
               },
               "value": "-"
             },
@@ -309,6 +329,51 @@
               "label": {
                 "en": "Bluetooth address",
                 "nl": "Bluetooth-adres"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_firmware_revision",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth firmware",
+                "nl": "Bluetooth-firmware"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_software_revision",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth software",
+                "nl": "Bluetooth-software"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_hardware_revision",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth hardware",
+                "nl": "Bluetooth-hardware"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_model_number",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth model number",
+                "nl": "Bluetooth-modelnummer"
+              },
+              "value": "-"
+            },
+            {
+              "id": "advertised_version",
+              "type": "label",
+              "label": {
+                "en": "Version in Bluetooth advertisement",
+                "nl": "Versie in Bluetooth-advertentie"
               },
               "value": "-"
             }

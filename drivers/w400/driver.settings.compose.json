@@ -1,12 +1,18 @@
 [
   {
     "type": "group",
-    "label": { "en": "Connection", "nl": "Verbinding" },
+    "label": {
+      "en": "Connection",
+      "nl": "Verbinding"
+    },
     "children": [
       {
         "id": "poll_interval",
         "type": "number",
-        "label": { "en": "Poll interval", "nl": "Uitleesinterval" },
+        "label": {
+          "en": "Poll interval",
+          "nl": "Uitleesinterval"
+        },
         "hint": {
           "en": "How often Homey connects to the W400 to read its status. The W400 accepts one Bluetooth connection at a time, so while Homey is connected the BONECO phone app cannot connect.",
           "nl": "Hoe vaak Homey verbinding maakt met de W400 om de status te lezen. De W400 accepteert één Bluetooth-verbinding tegelijk; zolang Homey verbonden is, kan de BONECO-app niet verbinden."
@@ -14,12 +20,18 @@
         "value": 60,
         "min": 30,
         "max": 3600,
-        "units": { "en": "seconds", "nl": "seconden" }
+        "units": {
+          "en": "seconds",
+          "nl": "seconden"
+        }
       },
       {
         "id": "debug_logging",
         "type": "checkbox",
-        "label": { "en": "Log raw Bluetooth data", "nl": "Ruwe Bluetooth-data loggen" },
+        "label": {
+          "en": "Log raw Bluetooth data",
+          "nl": "Ruwe Bluetooth-data loggen"
+        },
         "hint": {
           "en": "Writes the raw state and info bytes to the app log on every poll. Useful for troubleshooting.",
           "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes naar de app-log. Handig bij problemen."
@@ -30,12 +42,92 @@
   },
   {
     "type": "group",
-    "label": { "en": "Device information", "nl": "Apparaatinformatie" },
+    "label": {
+      "en": "Device information",
+      "nl": "Apparaatinformatie"
+    },
     "children": [
-      { "id": "firmware_version", "type": "label", "label": { "en": "Firmware version", "nl": "Firmwareversie" }, "value": "-" },
-      { "id": "hardware_version", "type": "label", "label": { "en": "Hardware version", "nl": "Hardwareversie" }, "value": "-" },
-      { "id": "serial_number", "type": "label", "label": { "en": "Serial number", "nl": "Serienummer" }, "value": "-" },
-      { "id": "bluetooth_address", "type": "label", "label": { "en": "Bluetooth address", "nl": "Bluetooth-adres" }, "value": "-" }
+      {
+        "id": "firmware_version",
+        "type": "label",
+        "label": {
+          "en": "Firmware version (device)",
+          "nl": "Firmwareversie (apparaat)"
+        },
+        "value": "-"
+      },
+      {
+        "id": "hardware_version",
+        "type": "label",
+        "label": {
+          "en": "Hardware version",
+          "nl": "Hardwareversie"
+        },
+        "value": "-"
+      },
+      {
+        "id": "serial_number",
+        "type": "label",
+        "label": {
+          "en": "Serial number",
+          "nl": "Serienummer"
+        },
+        "value": "-"
+      },
+      {
+        "id": "bluetooth_address",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth address",
+          "nl": "Bluetooth-adres"
+        },
+        "value": "-"
+      },
+      {
+        "id": "ble_firmware_revision",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth firmware",
+          "nl": "Bluetooth-firmware"
+        },
+        "value": "-"
+      },
+      {
+        "id": "ble_software_revision",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth software",
+          "nl": "Bluetooth-software"
+        },
+        "value": "-"
+      },
+      {
+        "id": "ble_hardware_revision",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth hardware",
+          "nl": "Bluetooth-hardware"
+        },
+        "value": "-"
+      },
+      {
+        "id": "ble_model_number",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth model number",
+          "nl": "Bluetooth-modelnummer"
+        },
+        "value": "-"
+      },
+      {
+        "id": "advertised_version",
+        "type": "label",
+        "label": {
+          "en": "Version in Bluetooth advertisement",
+          "nl": "Versie in Bluetooth-advertentie"
+        },
+        "value": "-"
+      }
     ]
   }
 ]

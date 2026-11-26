@@ -35,9 +35,34 @@ export const UUIDS = {
   characteristicAuthAndService: 'fdce2348-1013-4120-b919-1dbb32a2d132',
 } as const;
 
-/** Homey reports UUIDs lowercase without dashes; compare in that form. */
+/** Standard Bluetooth Device Information Service (0x180A) characteristics, read from the BLE module. */
+export const DEVICE_INFORMATION_CHARACTERISTICS = {
+  manufacturerName: '2a29',
+  modelNumber: '2a24',
+  hardwareRevision: '2a27',
+  firmwareRevision: '2a26',
+  softwareRevision: '2a28',
+} as const;
+
+export type BluetoothModuleInfo = Partial<Record<keyof typeof DEVICE_INFORMATION_CHARACTERISTICS, string>>;
+
+const BLUETOOTH_BASE_UUID_SUFFIX = '00001000800000805f9b34fb';
+
+/**
+ * Homey reports UUIDs lowercase without dashes; compare in that form.
+ * Standard 16-bit UUIDs (0000xxxx-0000-1000-8000-00805f9b34fb) are shortened to their 4 hex digits.
+ */
 export function normalizeUuid(uuid: string): string {
-  return uuid.replace(/-/g, '').toLowerCase();
+  const compact = uuid.replace(/-/g, '').toLowerCase();
+  if (compact.length === 32 && compact.startsWith('0000') && compact.endsWith(BLUETOOTH_BASE_UUID_SUFFIX)) {
+    return compact.slice(4, 8);
+  }
+  return compact;
+}
+
+/** Text characteristic (Device Information Service): UTF-8 without trailing zero bytes. */
+export function parseTextCharacteristic(data: Buffer): string {
+  return data.toString('utf8').replace(/\0+$/g, '').trim();
 }
 
 // ---------------------------------------------------------------------------

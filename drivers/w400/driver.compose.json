@@ -13,6 +13,7 @@
   "capabilities": [
     "onoff",
     "target_humidity",
+    "boneco_humidity_setpoint",
     "measure_humidity",
     "measure_temperature",
     "boneco_mode",
@@ -28,7 +29,8 @@
       "min": 0.3,
       "max": 0.7,
       "step": 0.05,
-      "decimals": 2
+      "decimals": 2,
+      "insights": false
     },
     "locked": {
       "title": {

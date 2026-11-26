@@ -31,6 +31,8 @@ test('software version is built from nibbles', () => {
 
 test('uuid normalisation', () => {
   assert.equal(normalizeUuid('FDCE2345-1013-4120-B919-1DBB32A2D132'), 'fdce234510134120b9191dbb32a2d132');
+  assert.equal(normalizeUuid('00002A26-0000-1000-8000-00805F9B34FB'), '2a26');
+  assert.equal(normalizeUuid('2A26'), '2a26');
 });
 
 test('advertisement with and without company id prefix', () => {

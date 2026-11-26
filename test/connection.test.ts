@@ -75,6 +75,9 @@ class FakeW400 {
   readonly state = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceState));
   readonly info = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceInfo));
   readonly name = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicDeviceName));
+  /** Device Information Service, with UUIDs in the long form some stacks report. */
+  readonly firmwareRevision = new FakeCharacteristic('00002a26-0000-1000-8000-00805f9b34fb');
+  readonly modelNumber = new FakeCharacteristic('2A24');
   private nonce = Buffer.alloc(20);
   private silentThisConnection = false;
   private disconnectListener?: () => void;
@@ -90,6 +93,8 @@ class FakeW400 {
     infoBytes[3] = 41;
     this.info.value = infoBytes;
     this.name.value = Buffer.concat([Buffer.from('W400'), Buffer.alloc(4)]);
+    this.firmwareRevision.value = Buffer.concat([Buffer.from('2.0.17'), Buffer.alloc(2)]);
+    this.modelNumber.value = Buffer.from('BLE-W400');
 
     this.auth.onSubscribe = () => {
       if (this.silentThisConnection) return;
@@ -129,6 +134,7 @@ class FakeW400 {
     const services: BleServiceLike[] = [
       { uuid: 'fdce1236', characteristics: [this.auth, this.authAndService], discoverCharacteristics: async () => [] },
       { uuid: 'fdce1234', characteristics: [this.state, this.info, this.name], discoverCharacteristics: async () => [] },
+      { uuid: '180a', characteristics: [this.firmwareRevision, this.modelNumber], discoverCharacteristics: async () => [] },
     ];
     const advertisement: BleAdvertisementLike = {
       uuid: 'peripheral-1',
@@ -210,9 +216,11 @@ async function main(): Promise<void> {
   });
   assert.equal(written.enabled, true);
   assert.equal(written.targetHumidity, 60);
-  await connection.run(key, async (session) => session.readInfo());
+  const moduleInfo = await connection.run(key, async (session) => session.readBluetoothModuleInfo());
+  assert.deepEqual(moduleInfo, { firmwareRevision: '2.0.17', modelNumber: 'BLE-W400' });
   await connection.run(key, async (session) => session.readState());
   assert.equal(fake.connections - connectionsBefore, 1, 'three operations share one connection');
+  assert.equal(connection.lastAdvertisementData?.softwareVersion, '1.234');
   assert.equal(connection.isConnected, true);
   ok('login, write, and keep-alive reuse of the connection');
 
