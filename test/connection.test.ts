@@ -99,6 +99,8 @@ class FakeW400 {
   loginWindowMs: number | undefined;
   /** Number of scans (discover calls) made. */
   scans = 0;
+  /** Scans return Homey's stored copy of the advertisement (rssi 0) instead of a fresh one. */
+  storedScans = false;
   private connectedAt = 0;
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
   readonly authAndService = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicAuthAndService));
@@ -220,7 +222,7 @@ class FakeW400 {
       // Like Homey: a scan reports the RSSI, find() returns the advertisement with rssi 0.
       discover: async () => {
         this.scans++;
-        return [{ ...advertise(), rssi: '-71', connect: advertisement.connect }];
+        return [{ ...advertise(), rssi: this.storedScans ? 0 : '-71', connect: advertisement.connect }];
       },
       find: async () => {
         if (this.findFails) throw new Error('Peripheral Not Found: peripheral-1');
@@ -246,7 +248,13 @@ async function main(): Promise<void> {
   assert.equal(discovered.length, 1);
   assert.equal(discovered[0].data.pairingActive, false);
   assert.equal((await connection.scanForDevice(10))?.pairingActive, false);
-  ok('discovery and pairing-mode scan');
+  const freshScan = await connection.scanForDevice(10);
+  assert.equal(freshScan?.fresh, true);
+  fake.storedScans = true;
+  const storedScan = await connection.scanForDevice(10);
+  assert.equal(storedScan?.fresh, false, 'rssi 0 marks a stored advertisement');
+  fake.storedScans = false;
+  ok('discovery and pairing-mode scan, stored advertisements are recognised');
 
   await assert.rejects(connection.pair({ onWaitingForButton: () => undefined }), AuthRejectedError);
   ok('pairing outside pairing mode is refused with AuthRejectedError');

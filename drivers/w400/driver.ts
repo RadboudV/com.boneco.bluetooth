@@ -19,6 +19,8 @@ interface DiscoveredDevice {
 
 const WAIT_FOR_PAIRING_MODE_MS = 90_000;
 const PAIRING_MODE_SCAN_MS = 3_000;
+/** Accept the pairing flag from stored advertisements when no fresh one came in this long. */
+const TRUST_STORED_ADVERTISEMENTS_AFTER_MS = 30_000;
 const PAIRING_ATTEMPTS = 3;
 
 function errorMessage(error: unknown): string {
@@ -151,12 +153,22 @@ module.exports = class BonecoW400Driver extends Homey.Driver {
     connection: BonecoConnection,
     sendStatus: (status: string, detail?: string) => void,
   ): Promise<void> {
-    const deadline = Date.now() + WAIT_FOR_PAIRING_MODE_MS;
+    const startedAt = Date.now();
+    const deadline = startedAt + WAIT_FOR_PAIRING_MODE_MS;
     let announced = false;
+    let freshAdvertisementSeen = false;
     while (Date.now() < deadline) {
       try {
         const data = await connection.scanForDevice(PAIRING_MODE_SCAN_MS);
-        if (data?.pairingActive) return;
+        if (data?.fresh) freshAdvertisementSeen = true;
+        // Only trust the pairing flag of a fresh advertisement: a stored copy may still show an
+        // old pairing mode (or miss a new one). If Homey returns no fresh advertisement at all for
+        // a while, fall back to the stored ones rather than never pairing.
+        const trustStored = !freshAdvertisementSeen && Date.now() - startedAt > TRUST_STORED_ADVERTISEMENTS_AFTER_MS;
+        if (data?.pairingActive && (data.fresh || trustStored)) {
+          this.log(`Pairing mode detected (${data.fresh ? 'fresh' : 'stored'} advertisement)`);
+          return;
+        }
       } catch (error) {
         this.log('Scan while waiting for pairing mode failed:', errorMessage(error));
         await new Promise((resolve) => this.homey.setTimeout(resolve, 1000));

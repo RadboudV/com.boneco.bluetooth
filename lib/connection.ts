@@ -229,12 +229,17 @@ export class BonecoConnection {
   }
 
   /** Fresh scan for this W400 (used while waiting for pairing mode). */
-  async scanForDevice(scanMs = 3_000): Promise<AdvertisementData | undefined> {
+  /**
+   * Fresh scan for this W400 (used while waiting for pairing mode).
+   * `fresh` is false when Homey returned a stored copy of an older advertisement: those report rssi 0,
+   * and their pairing flag may be out of date.
+   */
+  async scanForDevice(scanMs = 3_000): Promise<(AdvertisementData & { fresh: boolean }) | undefined> {
     const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Bluetooth scan');
     const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
     if (!advertisement) return undefined;
     this.noteAdvertisement(advertisement);
-    return parseAdvertisement(advertisement.manufacturerData);
+    return { ...parseAdvertisement(advertisement.manufacturerData), fresh: toDbm(advertisement.rssi) !== null };
   }
 
   /** Last signal strength from a scan, in dBm; null until a scan found the W400 with a usable value. */
