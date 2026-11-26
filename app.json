@@ -1,6 +1,6 @@
 {
   "id": "nl.boneco.test",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "compatibility": ">=12.2.0",
   "sdk": 3,
   "platforms": [
@@ -167,25 +167,6 @@
       "setable": true,
       "uiComponent": "picker",
       "icon": "/assets/icons/mode.svg"
-    },
-    "boneco_target_humidity": {
-      "type": "number",
-      "title": {
-        "en": "Target humidity",
-        "nl": "Gewenste luchtvochtigheid"
-      },
-      "units": {
-        "en": "%"
-      },
-      "min": 30,
-      "max": 70,
-      "step": 5,
-      "decimals": 0,
-      "getable": true,
-      "setable": true,
-      "insights": true,
-      "uiComponent": "slider",
-      "icon": "/assets/icons/humidity.svg"
     }
   },
   "drivers": [
@@ -204,7 +185,7 @@
       ],
       "capabilities": [
         "onoff",
-        "boneco_target_humidity",
+        "target_humidity",
         "measure_humidity",
         "measure_temperature",
         "boneco_mode",
@@ -216,6 +197,12 @@
         "boneco_days_until_cleaning"
       ],
       "capabilitiesOptions": {
+        "target_humidity": {
+          "min": 0.3,
+          "max": 0.7,
+          "step": 0.05,
+          "decimals": 2
+        },
         "locked": {
           "title": {
             "en": "Child lock",
@@ -236,7 +223,7 @@
       ],
       "repair": [
         {
-          "id": "pair_w400"
+          "id": "repair_w400"
         }
       ],
       "settings": [
@@ -374,31 +361,6 @@
         ]
       },
       {
-        "id": "target_humidity_changed",
-        "title": {
-          "en": "The target humidity changed",
-          "nl": "De gewenste luchtvochtigheid is veranderd"
-        },
-        "tokens": [
-          {
-            "name": "target_humidity",
-            "type": "number",
-            "title": {
-              "en": "Target humidity",
-              "nl": "Gewenste luchtvochtigheid"
-            },
-            "example": 50
-          }
-        ],
-        "args": [
-          {
-            "type": "device",
-            "name": "device",
-            "filter": "driver_id=w400"
-          }
-        ]
-      },
-      {
         "id": "mode_changed",
         "title": {
           "en": "The mode changed",
@@ -493,34 +455,6 @@
       }
     ],
     "actions": [
-      {
-        "id": "set_target_humidity",
-        "title": {
-          "en": "Set target humidity",
-          "nl": "Gewenste luchtvochtigheid instellen"
-        },
-        "titleFormatted": {
-          "en": "Set target humidity to [[humidity]] %",
-          "nl": "Gewenste luchtvochtigheid instellen op [[humidity]] %"
-        },
-        "args": [
-          {
-            "type": "device",
-            "name": "device",
-            "filter": "driver_id=w400"
-          },
-          {
-            "name": "humidity",
-            "type": "number",
-            "min": 30,
-            "max": 70,
-            "step": 5,
-            "placeholder": {
-              "en": "50"
-            }
-          }
-        ]
-      },
       {
         "id": "set_mode",
         "title": {

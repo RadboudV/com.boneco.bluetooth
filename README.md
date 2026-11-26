@@ -8,7 +8,7 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 | Capability | Source |
 |---|---|
 | On/off | device state byte 1, bit 3 |
-| Target humidity (30–70 %) | device state byte 2 |
+| Target humidity (30–70 %, Homey's `target_humidity`, stored as 0.30–0.70) | device state byte 2 |
 | Mode: Normal / Auto / Sleep / Baby | device state byte 0, bits 2–3 |
 | Fan level 1–6 (switches to Normal mode) | device state byte 0, bits 4–6 |
 | Child lock (`locked`) | device state byte 1, bit 2 |
@@ -18,13 +18,16 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 | Days until cleaning | cleaning reminder date, bytes 12–15 |
 
 Flow cards: triggers for water tank empty/refilled, cleaning due, target humidity changed and mode changed;
-conditions for water tank empty and mode; actions to set target humidity, mode and fan level, and to reset
-the cleaning (14 days) and ISS (1 year) reminders. On/off and child lock use Homey's standard cards.
+conditions for water tank empty and mode; actions to set mode and fan level, and to reset the cleaning
+(14 days) and ISS (1 year) reminders. On/off, target humidity and child lock use Homey's standard cards.
 
 ## How it talks to the W400
 
-Each poll (default every 60 s) and each change does: scan, connect, authenticate, read/write, disconnect.
-The W400 accepts one Bluetooth connection at a time, so between polls the BONECO phone app still works.
+Each poll (default every 60 s) and each change runs on an authenticated connection. The connection stays
+open for 15 s after the last operation, so a burst of changes needs only one connect + login, and then
+disconnects: the W400 accepts one Bluetooth connection at a time, so between polls the BONECO phone app
+still works. Every Bluetooth step has its own timeout, a connection that gets no login nonce is retried
+once, and a change that takes longer than 7 s continues in the background (Homey's own limit is 10 s).
 
 Authentication is BONECO's AES-128 challenge/response:
 
@@ -37,10 +40,12 @@ The key is stored in the device store, so pairing is needed only once.
 
 ## Pairing
 
-1. Close the BONECO app on your phone.
-2. Add device → BONECO W400 → the app scans for BONECO devices.
-3. Hold the W400 power button for at least 7 s until the LED flashes blue (pairing mode).
-4. Select the W400 and tap **Pair**; press the power button once when asked.
+1. Close the BONECO app on your phone and keep the W400 close to Homey.
+2. Add device → BONECO W400 → select the W400 and tap **Pair**.
+3. When asked, hold the power button for at least 7 s until the LED flashes blue (pairing mode).
+4. When asked, press the power button once to confirm.
+
+The app retries up to three times and tells you when to repeat a step.
 
 If the key stops working (for example after a factory reset), use **Repair** on the device.
 
