@@ -6,7 +6,7 @@
 import assert from 'assert/strict';
 import crypto from 'crypto';
 import {
-  AuthRejectedError, BonecoConnection, toDbm, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
+  AuthRejectedError, BluetoothStepError, BonecoConnection, toDbm, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
   BleServiceLike, TimeoutError,
 } from '../lib/connection';
 import { DeviceState, UUIDS, normalizeUuid } from '../lib/protocol';
@@ -36,6 +36,8 @@ function sleep(milliseconds: number): Promise<void> {
 class FakeCharacteristic implements BleCharacteristicLike {
   value = Buffer.alloc(0);
   hang = false;
+  /** The next N reads fail like Homey does with a GATT problem. */
+  failingReads = 0;
   private listener?: (data: Buffer) => void;
   onWrite?: (data: Buffer) => void;
   onSubscribe?: () => void;
@@ -44,6 +46,10 @@ class FakeCharacteristic implements BleCharacteristicLike {
 
   read(): Promise<Buffer> {
     if (this.hang) return new Promise(() => undefined);
+    if (this.failingReads > 0) {
+      this.failingReads--;
+      return Promise.reject(new Error('Operation failed with ATT error: 0x0e'));
+    }
     return Promise.resolve(Buffer.from(this.value));
   }
 
@@ -311,6 +317,24 @@ async function main(): Promise<void> {
   assert.equal(dropNotifications, 1, 'own disconnects are not reported as drops');
   await stayingConnection.dispose();
   ok('stay connected: no idle disconnect, drop reported, switching off disconnects');
+
+  const attConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
+  fake.state.failingReads = 1;
+  assert.equal((await attConnection.run(key, async (session) => session.readState())).targetHumidity, 60);
+  ok('an ATT error during the work is retried on a fresh connection');
+
+  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
+  fake.state.failingReads = 5;
+  await assert.rejects(
+    attConnection.run(key, async (session) => session.readState()),
+    (error: unknown) => error instanceof BluetoothStepError
+      && /^Reading the state failed: Operation failed with ATT error: 0x0e$/.test(error.message),
+  );
+  fake.state.failingReads = 0;
+  assert.equal(fake.openConnections, 0);
+  assert.equal((await attConnection.run(key, async (session) => session.readState())).targetHumidity, 60);
+  await attConnection.dispose();
+  ok('a lasting ATT error names the failing step, and the next operation works again');
 
   await Promise.all([
     connection.run(key, async (session) => session.readState()),

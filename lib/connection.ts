@@ -102,7 +102,7 @@ export const DEFAULT_TIMINGS: ConnectionTimings = {
   loginTimeoutMs: 8_000,
   pairingTimeoutMs: 90_000,
   idleDisconnectMs: 15_000,
-  retryDelayMs: 1_500,
+  retryDelayMs: 3_000,
 };
 
 interface Characteristics {
@@ -129,12 +129,25 @@ export class TimeoutError extends Error {}
 export class AuthRejectedError extends Error {}
 
 /** Reject when the promise does not settle in time (the underlying call is left to finish on its own). */
+/**
+ * A Homey Bluetooth call failed (for example "Operation failed with ATT error: 0x0e").
+ * The message names the step, so the log shows where it went wrong.
+ */
+export class BluetoothStepError extends Error {}
+
+/**
+ * Reject when the promise does not settle in time (the underlying call is left to finish on its own).
+ * Errors of the call itself are re-thrown as BluetoothStepError with the step name in front.
+ */
 export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, what: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new TimeoutError(`${what} timed out after ${timeoutMs} ms`)), timeoutMs);
   });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  const labelled = promise.catch((error: unknown) => {
+    throw new BluetoothStepError(`${what} failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
+  return Promise.race([labelled, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** Parse an RSSI value (number or numeric string) into dBm; null when missing or not plausible. */
@@ -212,13 +225,21 @@ export class BonecoConnection {
       this.cancelIdleTimer();
       try {
         const reused = this.isConnected && this.open?.deviceKeyHex === deviceKeyHex;
+        let workStarted = false;
         try {
           const connection = await this.ensureOpen(deviceKeyHex);
+          workStarted = true;
           return await work(connection.session);
         } catch (error) {
           await this.close();
-          if (!reused || error instanceof AuthRejectedError) throw error;
-          this.log('Operation failed on an existing connection, retrying on a new one:', errorMessage(error));
+          // Retry once on a completely fresh connection (new scan) when the work failed: on a reused
+          // connection that may have gone stale, or with a Bluetooth error such as ATT 0x0e.
+          // ensureOpen() already retried the connection itself, and a refused login will not get better.
+          const retry = workStarted && (reused || error instanceof BluetoothStepError || error instanceof TimeoutError);
+          if (!retry || error instanceof AuthRejectedError) throw error;
+          this.log('Operation failed, retrying on a new connection:', errorMessage(error));
+          this.cachedAdvertisement = undefined;
+          await delay(this.timings.retryDelayMs);
           const connection = await this.ensureOpen(deviceKeyHex);
           return await work(connection.session);
         }
@@ -323,7 +344,9 @@ export class BonecoConnection {
       } catch (error) {
         lastError = error;
         if (error instanceof AuthRejectedError) throw error;
-        // The cached advertisement is kept: connect() drops it itself when connecting with it fails.
+        // After a Bluetooth error (ATT/GATT) the next attempt starts with a fresh scan; after a missing
+        // nonce the cached advertisement is kept (the W400 was found, it just did not answer).
+        if (error instanceof BluetoothStepError) this.cachedAdvertisement = undefined;
         this.log(`Connection attempt ${attempt} failed:`, errorMessage(error));
         if (attempt < 2) await delay(this.timings.retryDelayMs);
       }
