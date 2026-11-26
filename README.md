@@ -37,8 +37,10 @@ still works. Every Bluetooth step has its own timeout, a connection that gets no
 once, and a change that takes longer than 7 s continues in the background (Homey's own limit is 10 s).
 
 The W400 drops a connection that has not started the login within about 5 s, while a full service discovery
-takes Homey 3.7–5 s. The app therefore discovers only the login service first, logs in, and discovers the
-data service (and, once, the Device Information Service) afterwards.
+takes Homey 3.7–6 s, even for a single service. The app therefore discovers only the login service first,
+logs in, and discovers the data service (and, once, the Device Information Service) afterwards; it tries
+up to 3 connections per operation. Characteristics cannot be reused across connections on Homey.
+**Stay connected** avoids the race entirely after the first successful login.
 
 Authentication is BONECO's AES-128 challenge/response:
 
