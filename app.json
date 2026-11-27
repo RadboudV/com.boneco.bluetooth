@@ -1157,7 +1157,8 @@
         "boneco_alarm_iss",
         "boneco_alarm_fan",
         "boneco_days_until_cleaning",
-        "measure_signal_strength"
+        "measure_signal_strength",
+        "measure_power"
       ],
       "capabilitiesOptions": {
         "target_humidity": {
@@ -1183,6 +1184,11 @@
             "en": "dBm"
           },
           "decimals": 0
+        },
+        "measure_power": {
+          "approximated": true,
+          "uiComponent": null,
+          "insights": true
         }
       },
       "images": {

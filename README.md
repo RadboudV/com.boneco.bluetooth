@@ -53,6 +53,7 @@ switching it off for some of them.
 | Water tank empty | device info byte 1, bit 3 |
 | Cleaning needed / replace Ionic Silver Stick | device state byte 3, bits 6 and 5 |
 | Days until cleaning | cleaning reminder date, bytes 12–15 |
+| Power (`measure_power`, approximated, hidden on the device screen; used by Homey Energy) | type label: standby 0.6 W when off, 2.7 / 3.4 / 4.6 / 6.2 / 8.6 / 11.5 W at fan level 1–6 |
 
 After switching on, or changing the mode or fan level, the app reads the state every second until the
 fan level is stable, because the W400 ramps the fan up step by step.
