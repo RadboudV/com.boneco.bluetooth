@@ -1,5 +1,5 @@
 /*
- * Bluetooth connection to a BONECO W400 through Homey's BLE manager.
+ * Bluetooth connection to a BONECO device (W400, H-series, F-series) through Homey's BLE manager.
  *
  * - Every Bluetooth step has its own timeout, so a stuck Homey BLE call can never hang the app.
  * - After an operation the connection stays open for a short idle period, so a burst of changes
@@ -16,6 +16,7 @@ import {
 import {
   AuthCharacteristics, DataCharacteristics, GattAccess,
 } from './gatt';
+import { DeviceFamily } from './models';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
 // ManagerBLE, BleAdvertisement, BlePeripheral, BleService, BleCharacteristic).
@@ -177,6 +178,24 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * App-wide lock on Homey's Bluetooth radio, shared by all BONECO devices of the app. Scans and the
+ * connect + login phase of different devices take turns instead of overlapping: Homey's BLE stack
+ * handles one scan at a time, and a parallel scan slows down the login of another device past the
+ * device's ~5 s login window. Work on an already open connection does not take the lock.
+ */
+class RadioLock {
+  private tail: Promise<unknown> = Promise.resolve();
+
+  run<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.tail.then(operation, operation);
+    this.tail = result.catch(() => undefined);
+    return result;
+  }
+}
+
+export const radioLock = new RadioLock();
+
 export class BonecoConnection {
   /** Serialises operations: one Bluetooth connection at a time. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -194,6 +213,10 @@ export class BonecoConnection {
   private readonly log: Logger;
   /** The most recent connection events (with time), for the "Last error" diagnostics. */
   private readonly events: string[] = [];
+  /** Name used in messages, for example "The W400 refused the login". */
+  deviceLabel = 'W400';
+  /** Protocol variant used to read the state. */
+  deviceFamily: DeviceFamily = DeviceFamily.Humidifier;
 
   constructor(
     private readonly ble: BleManagerLike,
@@ -222,20 +245,23 @@ export class BonecoConnection {
   /** Scan for BONECO devices that advertise the BONECO manufacturer data. */
   static async discoverDevices(ble: BleManagerLike, timeoutMs = 10_000):
     Promise<Array<{ advertisement: BleAdvertisementLike; data: AdvertisementData }>> {
-    const advertisements = await withTimeout(ble.discover(undefined, timeoutMs), timeoutMs + 5_000, 'Bluetooth scan');
+    const advertisements = await radioLock.run(
+      () => withTimeout(ble.discover(undefined, timeoutMs), timeoutMs + 5_000, 'Bluetooth scan'),
+    );
     return advertisements
       .map((advertisement) => ({ advertisement, data: parseAdvertisement(advertisement.manufacturerData) }))
       .filter((entry) => entry.data.isBonecoDevice);
   }
 
-  /** Fresh scan for this W400 (used while waiting for pairing mode). */
   /**
-   * Fresh scan for this W400 (used while waiting for pairing mode).
+   * Fresh scan for this device (used while waiting for pairing mode).
    * `fresh` is false when Homey returned a stored copy of an older advertisement: those report rssi 0,
    * and their pairing flag may be out of date.
    */
   async scanForDevice(scanMs = 3_000): Promise<(AdvertisementData & { fresh: boolean }) | undefined> {
-    const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Bluetooth scan');
+    const advertisements = await radioLock.run(
+      () => withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Bluetooth scan'),
+    );
     const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
     if (!advertisement) return undefined;
     this.noteAdvertisement(advertisement);
@@ -260,14 +286,16 @@ export class BonecoConnection {
       this.lastSignalScanAt = Date.now();
       let found = false;
       try {
-        const advertisements = await withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Signal scan');
+        const advertisements = await radioLock.run(
+          () => withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Signal scan'),
+        );
         const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
         if (advertisement) {
           found = true;
           this.noteAdvertisement(advertisement);
           this.log(`Signal scan: rssi ${advertisement.rssi}`);
         } else {
-          this.log('Signal scan: W400 not seen');
+          this.log(`Signal scan: ${this.deviceLabel} not seen`);
         }
       } catch (error) {
         this.log('Signal scan failed:', errorMessage(error));
@@ -340,7 +368,8 @@ export class BonecoConnection {
     return this.enqueue(async () => {
       this.cancelIdleTimer();
       await this.close();
-      const { peripheral, gatt } = await this.connect();
+      // Only the connect takes the radio lock: the login then waits up to 90 s for the button press.
+      const { peripheral, gatt } = await radioLock.run(() => this.connect());
       try {
         const authSession = new AuthSession();
         await this.authorize(await gatt.authCharacteristics(), authSession, this.timings.pairingTimeoutMs, callbacks);
@@ -401,19 +430,21 @@ export class BonecoConnection {
     // so about half of the attempts miss it: try up to CONNECTION_ATTEMPTS times.
     for (let attempt = 1; attempt <= CONNECTION_ATTEMPTS; attempt++) {
       try {
-        const { peripheral, gatt } = await this.connect();
-        let data: DataCharacteristics;
-        try {
-          // Login first: the W400 drops a connection that has not logged in within about 5 s.
-          const startedAt = Date.now();
-          const authCharacteristics = await gatt.authCharacteristics();
-          await this.authorize(authCharacteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
-          this.log(`Logged in after ${Date.now() - startedAt} ms`);
-          data = await gatt.dataCharacteristics();
-        } catch (error) {
-          await this.disconnectPeripheral(peripheral);
-          throw error;
-        }
+        // Connect + login holds the app-wide radio lock, so another BONECO device's scan cannot delay the login.
+        const { peripheral, data, gatt } = await radioLock.run(async () => {
+          const opened = await this.connect();
+          try {
+            // Login first: the device drops a connection that has not logged in within about 5 s.
+            const startedAt = Date.now();
+            const authCharacteristics = await opened.gatt.authCharacteristics();
+            await this.authorize(authCharacteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
+            this.log(`Logged in after ${Date.now() - startedAt} ms`);
+            return { ...opened, data: await opened.gatt.dataCharacteristics() };
+          } catch (error) {
+            await this.disconnectPeripheral(opened.peripheral);
+            throw error;
+          }
+        });
         const connection: OpenConnection = {
           peripheral,
           session: this.createSession(data, gatt),
@@ -423,7 +454,7 @@ export class BonecoConnection {
         peripheral.once?.('disconnect', () => {
           if (connection.dropped || this.open !== connection) return;
           connection.dropped = true;
-          this.log('The W400 dropped the Bluetooth connection');
+          this.log(`The ${this.deviceLabel} dropped the Bluetooth connection`);
           this.onConnectionDropped?.();
         });
         this.open = connection;
@@ -460,17 +491,17 @@ export class BonecoConnection {
     if (this.cachedAdvertisement) return this.cachedAdvertisement;
     const findTimeoutMs = this.timings.findTimeoutMs;
     try {
-      const found = await withTimeout(this.ble.find(this.peripheralUuid, findTimeoutMs), findTimeoutMs + 5_000, 'Finding the W400');
+      const found = await withTimeout(this.ble.find(this.peripheralUuid, findTimeoutMs), findTimeoutMs + 5_000, `Finding the ${this.deviceLabel}`);
       this.noteAdvertisement(found);
       return found;
     } catch (findError) {
-      this.log('find() did not return the W400, trying a full scan:', errorMessage(findError));
+      this.log(`find() did not return the ${this.deviceLabel}, trying a full scan:`, errorMessage(findError));
       const advertisements = await withTimeout(
         this.ble.discover(undefined, findTimeoutMs), findTimeoutMs + SCAN_MARGIN_MS, 'Bluetooth scan',
       );
       const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
       if (!advertisement) {
-        throw new Error('The W400 is not in Bluetooth range of Homey (Peripheral Not Found)');
+        throw new Error(`The ${this.deviceLabel} is not in Bluetooth range of Homey (Peripheral Not Found)`);
       }
       this.noteAdvertisement(advertisement);
       return advertisement;
@@ -503,7 +534,7 @@ export class BonecoConnection {
     return {
       readRawState: () => read(characteristics.state, 'Reading the state'),
       readRawInfo: () => read(characteristics.info, 'Reading the device info'),
-      readState: async () => new DeviceState(await read(characteristics.state, 'Reading the state')),
+      readState: async () => new DeviceState(await read(characteristics.state, 'Reading the state'), this.deviceFamily),
       writeState: async (state: DeviceState) => {
         await withTimeout(characteristics.state.write(state.toBuffer()), step, 'Writing the state');
       },
@@ -552,7 +583,7 @@ export class BonecoConnection {
         const remaining = deadline - Date.now();
         if (remaining <= 0) {
           throw new TimeoutError(waitingForNonce
-            ? 'The W400 did not start the login (no nonce received). Is the BONECO app connected to it?'
+            ? `The ${this.deviceLabel} did not start the login (no nonce received). Is the BONECO app connected to it?`
             : `Login timed out in state ${AuthState[authSession.state]}`);
         }
         await new Promise<void>((resolve) => {
@@ -594,10 +625,10 @@ export class BonecoConnection {
         switch (state) {
           case AuthState.AuthError:
             throw new AuthRejectedError(pairingCallbacks
-              ? 'The W400 refused pairing. Is it in pairing mode (LED flashing blue)?'
-              : `The W400 refused the login (${describeNonces(authSession)})`);
+              ? `The ${this.deviceLabel} refused pairing. Is it in pairing mode (LED flashing blue)?`
+              : `The ${this.deviceLabel} refused the login (${describeNonces(authSession)})`);
           case AuthState.GotNonce:
-            if (!pairingCallbacks) throw new AuthRejectedError('The W400 asked for pairing; repair the device');
+            if (!pairingCallbacks) throw new AuthRejectedError(`The ${this.deviceLabel} asked for pairing; repair the device`);
             await withTimeout(characteristics.authAndService.subscribeToNotifications(
               (data) => authSession.handleServiceNotification(data),
             ), step, 'Subscribing to the button confirmation');
@@ -616,9 +647,9 @@ export class BonecoConnection {
             break;
           case AuthState.GotDeviceKey:
             if (authSession.nonceCount > 5) {
-              throw new BluetoothStepError(`The W400 keeps restarting the login (${describeNonces(authSession)})`);
+              throw new BluetoothStepError(`The ${this.deviceLabel} keeps restarting the login (${describeNonces(authSession)})`);
             }
-            if (authSession.nonceCount > 1) this.log('The W400 sent a new nonce; answering with the newest one');
+            if (authSession.nonceCount > 1) this.log(`The ${this.deviceLabel} sent a new nonce; answering with the newest one`);
             await writeAuth(authSession.challengeResponse(1), 'Login');
             break;
           case AuthState.AuthSuccess:

@@ -1,0 +1,188 @@
+[
+  {
+    "type": "group",
+    "label": {
+      "en": "Connection",
+      "nl": "Verbinding"
+    },
+    "children": [
+      {
+        "id": "stay_connected",
+        "type": "checkbox",
+        "label": {
+          "en": "Stay connected",
+          "nl": "Verbonden blijven"
+        },
+        "hint": {
+          "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
+          "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
+        },
+        "value": true
+      },
+      {
+        "id": "poll_interval",
+        "type": "number",
+        "label": {
+          "en": "Poll interval",
+          "nl": "Uitleesinterval"
+        },
+        "hint": {
+          "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
+          "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
+        },
+        "value": 60,
+        "min": 10,
+        "max": 3600,
+        "units": {
+          "en": "seconds",
+          "nl": "seconden"
+        }
+      },
+      {
+        "id": "debug_logging",
+        "type": "checkbox",
+        "label": {
+          "en": "Log raw Bluetooth data",
+          "nl": "Ruwe Bluetooth-data loggen"
+        },
+        "hint": {
+          "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
+          "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
+        },
+        "value": false
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "LED brightness",
+      "nl": "Led-helderheid"
+    },
+    "children": [
+      {
+        "id": "min_led_brightness",
+        "type": "number",
+        "label": {
+          "en": "Minimum LED brightness",
+          "nl": "Minimale led-helderheid"
+        },
+        "hint": {
+          "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
+          "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
+        },
+        "value": 0,
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "units": {
+          "en": "%"
+        }
+      },
+      {
+        "id": "max_led_brightness",
+        "type": "number",
+        "label": {
+          "en": "Maximum LED brightness",
+          "nl": "Maximale led-helderheid"
+        },
+        "hint": {
+          "en": "Highest brightness of the display and LEDs (0-100 %).",
+          "nl": "Hoogste helderheid van display en leds (0-100 %)."
+        },
+        "value": 100,
+        "min": 0,
+        "max": 100,
+        "step": 1,
+        "units": {
+          "en": "%"
+        }
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "Device information",
+      "nl": "Apparaatinformatie"
+    },
+    "children": [
+      {
+        "id": "model",
+        "type": "label",
+        "label": {
+          "en": "Model",
+          "nl": "Model"
+        },
+        "value": "-"
+      },
+      {
+        "id": "firmware_version",
+        "type": "label",
+        "label": {
+          "en": "Firmware version (device)",
+          "nl": "Firmwareversie (apparaat)"
+        },
+        "value": "-"
+      },
+      {
+        "id": "hardware_version",
+        "type": "label",
+        "label": {
+          "en": "Hardware version",
+          "nl": "Hardwareversie"
+        },
+        "value": "-"
+      },
+      {
+        "id": "serial_number",
+        "type": "label",
+        "label": {
+          "en": "Serial number",
+          "nl": "Serienummer"
+        },
+        "value": "-"
+      },
+      {
+        "id": "bluetooth_address",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth address",
+          "nl": "Bluetooth-adres"
+        },
+        "value": "-"
+      },
+      {
+        "id": "ble_model_number",
+        "type": "label",
+        "label": {
+          "en": "Bluetooth model number",
+          "nl": "Bluetooth-modelnummer"
+        },
+        "value": "-"
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "Diagnostics",
+      "nl": "Diagnose"
+    },
+    "children": [
+      {
+        "id": "last_error",
+        "type": "label",
+        "label": {
+          "en": "Last error",
+          "nl": "Laatste fout"
+        },
+        "hint": {
+          "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
+          "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
+        },
+        "value": "-"
+      }
+    ]
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "id": "water_tank_refilled",
+  "title": {
+    "en": "The water tank was refilled",
+    "nl": "De watertank is bijgevuld"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    }
+  ]
+}

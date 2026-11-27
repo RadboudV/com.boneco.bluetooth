@@ -1,0 +1,17 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Days until filter replacement",
+    "nl": "Dagen tot filter vervangen"
+  },
+  "units": {
+    "en": "days",
+    "nl": "dagen"
+  },
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "insights": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/clean.svg"
+}

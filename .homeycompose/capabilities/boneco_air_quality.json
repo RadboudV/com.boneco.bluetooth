@@ -1,0 +1,15 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Air quality (1 good – 5 bad)",
+    "nl": "Luchtkwaliteit (1 goed – 5 slecht)"
+  },
+  "min": 1,
+  "max": 5,
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "insights": true,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/humidity.svg"
+}

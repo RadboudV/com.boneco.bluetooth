@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Change the water",
+    "nl": "Water verversen"
+  },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Water change needed",
+    "nl": "Water verversen nodig"
+  },
+  "insightsTitleFalse": {
+    "en": "Water changed",
+    "nl": "Water ververst"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/water.svg"
+}

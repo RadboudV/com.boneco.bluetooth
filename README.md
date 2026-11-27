@@ -1,7 +1,41 @@
-# BONECO W400 for Homey (nl.boneco.test)
+# BONECO Bluetooth for Homey (nl.boneco.test)
 
-Homey Pro app that controls a **BONECO W400 air washer (non-SMART edition)** over Bluetooth Low Energy.
+Homey Pro app that controls **BONECO devices (non-SMART editions)** over Bluetooth Low Energy.
 The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by this app.
+
+## Drivers
+
+| Driver | Models (device type) | Status |
+|---|---|---|
+| `w400` — W400 air washer | W400 (2), W400 CN (8) | tested |
+| `climate` — H300 / H320 / H400 / H500 / H600 hybrid | H300 (1, 7), H400/H500 (3, 9), H600 (6), H320 (15, 16) | untested, protocol from pyboneco |
+| `h700` — H700 hybrid | H700 (13), H700 US (14) | untested, protocol from pyboneco |
+| `fan` — F225 / F235 / X500 | F225 (11), F235 (12), X500 (5) | **experimental** |
+
+The pairing list of each driver shows the devices whose Bluetooth name matches one of its models (and devices
+with an unknown name); after pairing the device type is checked and a model of another driver is refused
+with the driver to use instead. The device name is `BONECO <model>`, followed by the name stored in the device
+when that is more than the model, and a number when another device already has that name.
+
+**Several devices**, also of the same model, are supported: each has its own key, connection and settings.
+Scans and the connect + login phase are serialised app-wide, so two devices never scan at the same time and
+a login is not slowed down by another device's scan. Each device with **Stay connected** keeps a Bluetooth
+connection open; Homey has a limited number of simultaneous BLE connections, so with many devices consider
+switching it off for some of them.
+
+### Differences per family (pyboneco)
+
+- **H300–H600**: operating mode Humidify / Purify / Humidify + purify (byte 0 bits 0–1). In Purify only
+  Normal mode is offered; switching to Purify sets Normal. Filter reminder (bytes 4–7, 1 year) and
+  filter alarm (byte 3 bit 4).
+- **H700**: as above, all modes in every operating mode, plus air quality level 1–5 (device info bytes 4–5,
+  pyboneco thresholds), VOC (bytes 6–7, 65535 = none), front cover and change-water alarms. Its reminders are
+  operating-time counters in minutes; days left = period − counter, and a reset writes `FF FF FF FF` as
+  pyboneco does. Other writes send the counters back unchanged.
+- **Fans**: byte 0 is the speed 1–32; no humidity, modes or water tank. The temperature is added when the fan
+  reports one.
+- All: minimum and maximum LED brightness (state bytes 18–19, 0–100 %) as device settings, written when
+  changed and read back on every poll; fan error alarm (device info byte 1 bit 6).
 
 ## What it does
 
@@ -19,13 +53,19 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 | Water tank empty | device info byte 1, bit 3 |
 | Cleaning needed / replace Ionic Silver Stick | device state byte 3, bits 6 and 5 |
 | Days until cleaning | cleaning reminder date, bytes 12–15 |
+| Power (`measure_power`, approximated, hidden on the device screen; used by Homey Energy) | type label: standby 0.6 W when off, 2.7 / 3.4 / 4.6 / 6.2 / 8.6 / 11.5 W at fan level 1–6 |
 
 After switching on, or changing the mode or fan level, the app reads the state every second until the
 fan level is stable, because the W400 ramps the fan up step by step.
 
-Flow cards: triggers for water tank empty/refilled, cleaning due, target humidity changed and mode changed;
-conditions for water tank empty and mode; actions to set mode and fan level, and to reset the cleaning
-(14 days) and ISS (1 year) reminders. On/off, target humidity and child lock use Homey's standard cards.
+Flow cards (app level, `.homeycompose/flow/`, each with a device filter for the drivers it applies to):
+triggers for water tank empty/refilled, cleaning due, filter due, target humidity changed, mode changed and
+operating mode changed; conditions for water tank empty, mode and operating mode; actions to set mode,
+operating mode, fan level (1–6) or fan speed (fans, 1–32), and to reset the cleaning (14 days), ISS (1 year)
+and filter (1 year) reminders. On/off, target humidity and child lock use Homey's standard cards.
+
+The table above is the W400; the shared device logic is in `lib/boneco-device.ts` and `lib/boneco-driver.ts`,
+the model list in `lib/models.ts`. The pair and repair views are identical copies in each driver folder.
 
 ## How it talks to the W400
 
@@ -56,8 +96,8 @@ The key is stored in the device store, so pairing is needed only once.
 
 ## Pairing
 
-1. Close the BONECO app on your phone and keep the W400 close to Homey.
-2. Add device → BONECO W400 → select the W400 and tap **Pair**.
+1. Close the BONECO app on your phone and keep the device close to Homey.
+2. Add device → BONECO Bluetooth → choose the driver for your model → select the device and tap **Pair**.
 3. When asked, hold the power button for at least 7 s until the LED flashes blue (pairing mode).
 4. When asked, press the power button once to confirm.
 
@@ -74,7 +114,7 @@ homey app run       # builds TypeScript and regenerates app.json from .homeycomp
 ```
 
 `app.json` is generated from `.homeycompose/`; edit the compose files, not app.json.
-Bump the version in `.homeycompose/app.json`, `app.json` and `package.json` together.
+Bump the version in `.homeycompose/app.json`, `app.json`, `package.json` and `package-lock.json` together.
 
 Enable **Log raw Bluetooth data** in the device settings to log the raw state/info bytes on every poll.
 

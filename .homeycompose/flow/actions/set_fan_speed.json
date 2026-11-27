@@ -1,0 +1,28 @@
+{
+  "id": "set_fan_speed",
+  "title": {
+    "en": "Set fan speed",
+    "nl": "Ventilatorsnelheid instellen"
+  },
+  "titleFormatted": {
+    "en": "Set fan speed to [[speed]]",
+    "nl": "Ventilatorsnelheid instellen op [[speed]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=fan"
+    },
+    {
+      "name": "speed",
+      "type": "number",
+      "min": 1,
+      "max": 32,
+      "step": 1,
+      "placeholder": {
+        "en": "16"
+      }
+    }
+  ]
+}

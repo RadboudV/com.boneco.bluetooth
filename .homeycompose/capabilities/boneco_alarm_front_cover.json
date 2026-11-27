@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Front cover open",
+    "nl": "Voorkap open"
+  },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Front cover open",
+    "nl": "Voorkap open"
+  },
+  "insightsTitleFalse": {
+    "en": "Front cover closed",
+    "nl": "Voorkap dicht"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/clean.svg"
+}

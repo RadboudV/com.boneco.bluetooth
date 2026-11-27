@@ -1,0 +1,34 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Operating mode",
+    "nl": "Werking"
+  },
+  "values": [
+    {
+      "id": "humidifier",
+      "title": {
+        "en": "Humidify",
+        "nl": "Bevochtigen"
+      }
+    },
+    {
+      "id": "purifier",
+      "title": {
+        "en": "Purify",
+        "nl": "Zuiveren"
+      }
+    },
+    {
+      "id": "hybrid",
+      "title": {
+        "en": "Humidify + purify",
+        "nl": "Bevochtigen + zuiveren"
+      }
+    }
+  ],
+  "getable": true,
+  "setable": true,
+  "uiComponent": "picker",
+  "icon": "/assets/icons/mode.svg"
+}

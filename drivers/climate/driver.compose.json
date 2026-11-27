@@ -1,0 +1,73 @@
+{
+  "name": {
+    "en": "H300 / H320 / H400 / H500 / H600 hybrid",
+    "nl": "H300 / H320 / H400 / H500 / H600 hybride"
+  },
+  "class": "humidifier",
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "ble"
+  ],
+  "capabilities": [
+    "onoff",
+    "target_humidity",
+    "boneco_humidity_setpoint",
+    "measure_humidity",
+    "measure_temperature",
+    "boneco_operating_mode",
+    "boneco_mode",
+    "boneco_fan_level",
+    "locked",
+    "boneco_alarm_no_water",
+    "boneco_alarm_filter",
+    "boneco_alarm_cleaning",
+    "boneco_alarm_iss",
+    "boneco_alarm_fan",
+    "boneco_days_until_cleaning",
+    "boneco_days_until_filter",
+    "measure_signal_strength"
+  ],
+  "capabilitiesOptions": {
+    "target_humidity": {
+      "min": 0.3,
+      "max": 0.7,
+      "step": 0.05,
+      "decimals": 2,
+      "insights": false
+    },
+    "locked": {
+      "title": {
+        "en": "Child lock",
+        "nl": "Kinderslot"
+      },
+      "insights": false
+    },
+    "measure_signal_strength": {
+      "title": {
+        "en": "Bluetooth signal",
+        "nl": "Bluetooth-signaal"
+      },
+      "units": {
+        "en": "dBm"
+      },
+      "decimals": 0
+    }
+  },
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "pair": [
+    {
+      "id": "pair_boneco"
+    }
+  ],
+  "repair": [
+    {
+      "id": "repair_boneco"
+    }
+  ]
+}

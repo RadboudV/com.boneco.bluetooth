@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Replace filter",
+    "nl": "Filter vervangen"
+  },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Filter replacement needed",
+    "nl": "Filter vervangen nodig"
+  },
+  "insightsTitleFalse": {
+    "en": "Filter replaced",
+    "nl": "Filter vervangen"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/clean.svg"
+}

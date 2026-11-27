@@ -1,0 +1,25 @@
+{
+  "id": "operating_mode_changed",
+  "title": {
+    "en": "The operating mode changed",
+    "nl": "De werking is veranderd"
+  },
+  "tokens": [
+    {
+      "name": "operating_mode",
+      "type": "string",
+      "title": {
+        "en": "Operating mode",
+        "nl": "Werking"
+      },
+      "example": "hybrid"
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=climate|h700"
+    }
+  ]
+}
