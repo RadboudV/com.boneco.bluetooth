@@ -1,8 +1,8 @@
 {
   "id": "reset_iss_reminder",
   "title": {
-    "en": "Reset the Ionic Silver Stick reminder (1 year)",
-    "nl": "Ionic Silver Stick-herinnering resetten (1 jaar)"
+    "en": "Reset the Ionic Silver Stick reminder",
+    "nl": "Ionic Silver Stick-herinnering resetten"
   },
   "args": [
     {
@@ -10,5 +10,9 @@
       "name": "device",
       "filter": "driver_id=w400|climate|h700"
     }
-  ]
+  ],
+  "hint": {
+    "en": "The next Ionic Silver Stick replacement is then due in 1 year.",
+    "nl": "De Ionic Silver Stick moet dan over 1 jaar weer vervangen worden."
+  }
 }

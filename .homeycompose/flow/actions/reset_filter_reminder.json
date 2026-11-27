@@ -1,8 +1,8 @@
 {
   "id": "reset_filter_reminder",
   "title": {
-    "en": "Reset the filter reminder (1 year)",
-    "nl": "Filterherinnering resetten (1 jaar)"
+    "en": "Reset the filter reminder",
+    "nl": "Filterherinnering resetten"
   },
   "args": [
     {
@@ -10,5 +10,9 @@
       "name": "device",
       "filter": "driver_id=climate|h700"
     }
-  ]
+  ],
+  "hint": {
+    "en": "The next filter replacement is then due in 1 year. On the H700 the operating-time counter is reset instead.",
+    "nl": "Het filter moet dan over 1 jaar weer vervangen worden. Bij de H700 wordt in plaats daarvan de bedrijfsurenteller gereset."
+  }
 }

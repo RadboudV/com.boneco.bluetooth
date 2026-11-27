@@ -1,24 +1,29 @@
 {
   "id": "nl.boneco.test",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "compatibility": ">=12.2.0",
   "sdk": 3,
-  "platforms": ["local"],
+  "platforms": [
+    "local"
+  ],
   "name": {
-    "en": "BONECO Bluetooth",
-    "nl": "BONECO Bluetooth"
+    "en": "BONECO (non-SMART)",
+    "nl": "BONECO (non-SMART)"
   },
   "description": {
-    "en": "Control BONECO W400, H300-H700 and fans over Bluetooth",
-    "nl": "Bedien BONECO W400, H300-H700 en ventilatoren via Bluetooth"
+    "en": "Full control over your BONECO Bluetooth air purifiers, humidifiers and fans.",
+    "nl": "Met deze app hebt u volledige controle over uw BONECO Bluetooth-luchtreinigers, luchtbevochtigers en ventilatoren."
   },
-  "category": ["climate"],
-  "permissions": ["homey:wireless:ble"],
-  "brandColor": "#00A0DC",
+  "category": [
+    "climate"
+  ],
+  "permissions": [
+    "homey:wireless:ble"
+  ],
+  "brandColor": "#C1342E",
   "images": {
     "small": "/assets/images/small.png",
-    "large": "/assets/images/large.png",
-    "xlarge": "/assets/images/xlarge.png"
+    "large": "/assets/images/large.png"
   },
   "author": {
     "name": "RadboudV"
@@ -26,5 +31,15 @@
   "source": "https://github.com/RadboudV/nl.boneco.test",
   "bugs": {
     "url": "https://github.com/RadboudV/nl.boneco.test/issues"
+  },
+  "contributors": {
+    "developers": [
+      {
+        "name": "RadboudV"
+      },
+      {
+        "name": "DeKaN (pyboneco and ha-boneco, MIT licence: BONECO Bluetooth protocol)"
+      }
+    ]
   }
 }

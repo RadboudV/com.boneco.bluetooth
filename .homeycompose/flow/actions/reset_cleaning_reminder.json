@@ -1,8 +1,8 @@
 {
   "id": "reset_cleaning_reminder",
   "title": {
-    "en": "Reset the cleaning reminder (14 days)",
-    "nl": "Reinigingsherinnering resetten (14 dagen)"
+    "en": "Reset the cleaning reminder",
+    "nl": "Reinigingsherinnering resetten"
   },
   "args": [
     {
@@ -10,5 +10,9 @@
       "name": "device",
       "filter": "driver_id=w400|climate|h700"
     }
-  ]
+  ],
+  "hint": {
+    "en": "The next cleaning is then due in 14 days.",
+    "nl": "De volgende reiniging is dan over 14 dagen nodig."
+  }
 }

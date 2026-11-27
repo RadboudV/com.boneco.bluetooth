@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect x="27" y="26" width="46" height="60" rx="10" fill="none" stroke="#000" stroke-width="5"/>
-  <circle cx="50" cy="42" r="7" fill="none" stroke="#000" stroke-width="5"/>
-  <line x1="36" y1="60" x2="64" y2="60" stroke="#000" stroke-width="5" stroke-linecap="round"/>
-  <line x1="36" y1="72" x2="64" y2="72" stroke="#000" stroke-width="5" stroke-linecap="round"/>
-  <path d="M82 8 C82 8 74 18 74 23 a8 8 0 0 0 16 0 C90 18 82 8 82 8z" fill="#000"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
+  <!-- Water drop with air flow: humidify, purify and ventilate. Line icon on a transparent canvas. -->
+  <g fill="none" stroke="#000" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 110 C400 110 190 380 190 540 C190 660 284 750 400 750 C516 750 610 660 610 540 C610 380 400 110 400 110 Z"/>
+    <path d="M300 560 C300 620 345 660 400 660"/>
+    <path d="M560 300 C640 300 700 300 760 300 C830 300 830 200 760 200"/>
+    <path d="M660 450 C720 450 760 450 820 450 C890 450 890 550 820 550"/>
+    <path d="M610 820 C680 820 720 820 760 820 C830 820 830 720 760 720"/>
+  </g>
 </svg>
