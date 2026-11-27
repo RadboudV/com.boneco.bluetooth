@@ -2,9 +2,10 @@
   "id": "nl.boneco.test",
   "version": "1.1.1",
   "compatibility": ">=12.2.0",
+  "runtime": "nodejs",
   "sdk": 3,
   "platforms": [
-    "local"
+    "local, cloud"
   ],
   "name": {
     "en": "BONECO (non-SMART)",
@@ -41,5 +42,12 @@
         "name": "DeKaN (pyboneco and ha-boneco, MIT licence: BONECO Bluetooth protocol)"
       }
     ]
+  }
+  "contributing": {
+    "donate": {
+      "paypal": {
+        "username": "rv123"
+      }
+    }
   }
 }
