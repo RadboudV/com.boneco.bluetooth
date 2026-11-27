@@ -5,7 +5,7 @@
   "runtime": "nodejs",
   "sdk": 3,
   "platforms": [
-    "local, cloud"
+    "local", "cloud"
   ],
   "name": {
     "en": "BONECO (non-SMART)",
