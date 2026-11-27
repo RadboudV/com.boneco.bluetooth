@@ -23,16 +23,13 @@
     "step_confirm": "Als daarom gevraagd wordt: druk nog één keer op de aan/uit-knop om te bevestigen.",
     "status_checking": "Apparaat zoeken…",
     "status_retrying": "Dat lukte niet; opnieuw proberen…",
-    "status_retry_pairing_mode": "Het apparaat weigerde het koppelen. Houd de aan/uit-knop opnieuw ingedrukt tot de led blauw knippert (ongeveer 7 seconden) en laat hem dan los.",
     "selected": "Geselecteerd",
     "pairing_busy": "Bezig met koppelen…",
     "retry": "Opnieuw proberen",
     "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart.",
     "refused_power_cycle": "Het apparaat weigerde het koppelen. Opnieuw de knop ingedrukt houden helpt niet, ook niet als de led nog blauw knippert: haal de stekker 10 seconden uit het apparaat, steek hem terug, houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden, niet 10), laat hem los en tik op Opnieuw proberen.",
-    "status_release_button": "Koppelmodus gezien. Laat de knop los zodra de led blauw knippert en wacht een paar seconden…",
-    "status_known_key": "Dit apparaat was al eerder gekoppeld; verbinden met de opgeslagen sleutel (geen koppelmodus nodig)…",
-    "key_title": "Ik heb de apparaatsleutel al (optioneel)",
-    "key_hint": "Heb je de sleutel van dit apparaat van een eerdere koppeling (32 tekens, bijvoorbeeld uit het app-logboek), vul hem dan hier in. Het apparaat wordt dan zonder koppelmodus toegevoegd. Laat leeg om normaal te koppelen.",
-    "key_invalid": "De apparaatsleutel moet 32 tekens zijn, 0-9 en a-f."
+    "status_known_key": "Inloggen met de opgeslagen sleutel van dit apparaat…",
+    "step_known_key": "Is dit apparaat al eerder met Homey gekoppeld, dan wordt eerst met de opgeslagen sleutel ingelogd: geen koppelmodus of knop nodig. Alleen als dat niet lukt, volgen de volgende stappen.",
+    "status_known_key_failed": "De opgeslagen sleutel werkt niet (meer), bijvoorbeeld na een reset van het apparaat. Verder met normaal koppelen: houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden) en laat hem dan los."
   }
 }

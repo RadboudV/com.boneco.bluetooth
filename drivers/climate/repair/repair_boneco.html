@@ -27,6 +27,7 @@
   <ol>
     <li data-i18n="pair.step_close_app"></li>
     <li data-i18n="pair.step_select"></li>
+    <li data-i18n="pair.step_known_key"></li>
     <li data-i18n="pair.step_pairing_mode"></li>
     <li data-i18n="pair.step_confirm"></li>
   </ol>
@@ -34,20 +35,13 @@
   <button id="search-button" class="homey-button-secondary-full" data-i18n="pair.search"></button>
   <div id="device-list"></div>
 
-  <details id="key-section" class="boneco-hidden" style="margin: 8px 0;">
-    <summary data-i18n="pair.key_title"></summary>
-    <p style="font-size: 13px; color: #666;" data-i18n="pair.key_hint"></p>
-    <input id="device-key" class="homey-form-input" type="text" autocomplete="off" spellcheck="false"
-      maxlength="47" placeholder="0123456789abcdef0123456789abcdef" style="font-family: monospace;">
-  </details>
-
   <button id="pair-button" class="homey-button-primary-full boneco-hidden" data-i18n="pair.start"></button>
   <div id="status" class="boneco-status boneco-hidden"></div>
 </div>
 
 <script type="application/javascript">
   (function () {
-    var ACTION_STATUSES = ['waiting_for_pairing_mode', 'release_button', 'press_button', 'retry_pairing_mode'];
+    var ACTION_STATUSES = ['known_key_failed', 'waiting_for_pairing_mode', 'press_button'];
     var AUTO_SEARCH_DELAY_MS = 3000;
     var selectedDevice = null;
     var busy = false;
@@ -105,7 +99,6 @@
           Array.prototype.forEach.call(deviceList.children, function (child) { child.classList.remove('selected'); });
           row.classList.add('selected');
           pairButton.classList.remove('boneco-hidden');
-          document.getElementById('key-section').classList.remove('boneco-hidden');
         });
         deviceList.appendChild(row);
       });
@@ -153,14 +146,7 @@
       showStatus('pair.status_checking');
       // Pairing runs in the background (it can take minutes); the outcome arrives as an event,
       // and is also polled in case an event is missed.
-      // Optional key from an earlier pairing (32 hexadecimal characters; spaces and colons are ignored).
-      var enteredKey = document.getElementById('device-key').value.replace(/[\s:-]/g, '').toLowerCase();
-      if (enteredKey && !/^[0-9a-f]{32}$/.test(enteredKey)) {
-        pairingFailed({ message: Homey.__('pair.key_invalid') });
-        return;
-      }
-      var request = Object.assign({}, selectedDevice, { deviceKey: enteredKey || undefined });
-      Homey.emit('start_pairing', request).then(function () {
+      Homey.emit('start_pairing', selectedDevice).then(function () {
         pollTimer = setInterval(pollOutcome, OUTCOME_POLL_MS);
       }).catch(pairingFailed);
     });

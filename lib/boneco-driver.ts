@@ -9,7 +9,7 @@ import {
   DRIVER_ID_BY_FAMILY, DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
 } from './models';
 import type BonecoDevice from './boneco-device';
-import { KNOWN_KEYS_SETTING } from './known-keys';
+import { KNOWN_KEYS_SETTING, maskKey } from './known-keys';
 
 /** The parts of a Homey device the driver needs from devices of other drivers. */
 interface AppDeviceLike {
@@ -29,8 +29,6 @@ interface DiscoveredDevice {
   name: string;
   pairingActive: boolean;
   rssi: number | null;
-  /** Key typed in the pairing screen (32 hex characters), from an earlier pairing or a log. */
-  deviceKey?: string;
 }
 
 const WAIT_FOR_PAIRING_MODE_MS = 90_000;
@@ -40,14 +38,6 @@ const PAIRING_MODE_SCAN_MS = 3_000;
  * this long between scans so waiting for pairing mode does not flood Homey's Bluetooth stack.
  */
 const MIN_SCAN_INTERVAL_MS = 1_000;
-/**
- * Wait this long after the pairing flag is first seen before connecting. Hypothesis from the logs: the
- * W400 advertises the flag as soon as the power button is held, but only accepts a pairing request once
- * the 7 seconds are over (LED flashing blue). Our request lands ~5-6 s after the flag is seen (connect +
- * service discovery), so it often came too early and was refused (04 00 0a); after a refusal the W400
- * does not accept another request until it is switched off and on.
- */
-const WAIT_AFTER_PAIRING_FLAG_MS = 6_000;
 /** Accept the pairing flag from stored advertisements when no fresh one came in this long. */
 const TRUST_STORED_ADVERTISEMENTS_AFTER_MS = 30_000;
 const PAIRING_ATTEMPTS = 3;
@@ -126,7 +116,7 @@ export default class BonecoDriver extends Homey.Driver {
     if (keys[peripheralUuid] === deviceKeyHex) return;
     keys[peripheralUuid] = deviceKeyHex;
     this.homey.settings.set(KNOWN_KEYS_SETTING, keys);
-    this.log('Device key remembered for', peripheralUuid);
+    this.log(`Device key ${maskKey(deviceKeyHex)} remembered for ${peripheralUuid}`);
   }
 
   /** Devices of all BONECO drivers of this app (one Homey may have several of the same model). */
@@ -251,7 +241,9 @@ export default class BonecoDriver extends Homey.Driver {
       connection.deviceLabel = repairDevice?.modelLabel ?? 'BONECO device';
       run.connection = connection;
       try {
-        const result = await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus, selected.deviceKey)
+        // Step 1: a key received before (earlier pairing, deleted device, or a pairing that got the key
+        // but failed afterwards) adds the device without pairing mode. Step 2, when that fails: pairing.
+        const result = await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus)
           ?? await this.pairWithRetries(run, connection, selected.peripheralUuid, sendStatus);
         this.rememberKey(selected.peripheralUuid, result.deviceKeyHex);
         this.checkDeviceType(result.info.deviceType);
@@ -331,15 +323,13 @@ export default class BonecoDriver extends Homey.Driver {
     connection: BonecoConnection,
     peripheralUuid: string,
     sendStatus: (status: string, detail?: string) => void,
-    enteredKey?: string,
   ): Promise<{ deviceKeyHex: string; name: string; info: { deviceType: number; softwareVersion: string; hardwareVersion: string; serialNumber: number } } | undefined> {
-    const validEnteredKey = enteredKey && /^[0-9a-f]{32}$/i.test(enteredKey) ? enteredKey.toLowerCase() : undefined;
-    const knownKey = validEnteredKey ?? this.knownKey(peripheralUuid);
+    const knownKey = this.knownKey(peripheralUuid);
     if (!knownKey) {
       this.log(`Pairing ${run.number}: no saved key for this device, pairing`);
       return undefined;
     }
-    this.log(`Pairing ${run.number}: trying the ${validEnteredKey ? 'entered' : 'saved'} key first`);
+    this.log(`Pairing ${run.number}: trying the saved key ${maskKey(knownKey)} first`);
     run.throwIfCancelled();
     sendStatus('known_key');
     try {
@@ -349,6 +339,7 @@ export default class BonecoDriver extends Homey.Driver {
     } catch (error) {
       if (run.cancelled) throw new PairingCancelledError('Pairing was stopped');
       this.log(`Pairing ${run.number}: login with the key received earlier failed, pairing instead:`, errorMessage(error));
+      sendStatus('known_key_failed');
       return undefined;
     }
   }
@@ -364,9 +355,6 @@ export default class BonecoDriver extends Homey.Driver {
       run.throwIfCancelled();
       try {
         await this.waitForPairingMode(run, connection, sendStatus);
-        run.throwIfCancelled();
-        sendStatus('release_button');
-        await new Promise((resolve) => this.homey.setTimeout(resolve, WAIT_AFTER_PAIRING_FLAG_MS));
         run.throwIfCancelled();
         sendStatus('connecting');
         let receivedKey: string | undefined;
