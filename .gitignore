@@ -2,4 +2,3 @@ node_modules/
 .homeybuild/
 env.json
 *.tar.gz
-app.json
