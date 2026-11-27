@@ -7,14 +7,14 @@
   "pair": {
     "intro": "Pair your BONECO device (non-SMART edition) over Bluetooth. Keep it close to Homey during pairing. Each device in range is listed separately, with its Bluetooth address.",
     "step_close_app": "Close the BONECO app on your phone (the device accepts only one Bluetooth connection at a time).",
-    "step_pairing_mode": "When asked: press and hold the power button for at least 7 seconds, until the LED flashes blue. If the LED already flashes blue from an earlier attempt, first unplug the device for 10 seconds.",
+    "step_pairing_mode": "When asked: hold the power button until the LED flashes blue (about 7 seconds), then release it straight away. Do not hold it for 10 seconds: the LED turns red and the device resets. If the LED already flashes blue from an earlier attempt, first unplug the device for 10 seconds.",
     "step_select": "Select the device below and tap Pair.",
     "search": "Search again",
     "start": "Pair",
     "searching": "Searching for BONECO devices…",
     "none_found": "No BONECO device of this type found yet; still searching. A device that was just switched on can take a few minutes before Homey sees it. Devices that are already added are not listed.",
     "in_pairing_mode": "in pairing mode",
-    "status_waiting_for_pairing_mode": "Now press and hold the power button for at least 7 seconds, until the LED flashes blue.",
+    "status_waiting_for_pairing_mode": "Now hold the power button until the LED flashes blue (about 7 seconds), then release it. Not longer than 10 seconds.",
     "status_connecting": "Pairing mode detected. Connecting… (do not press any button yet)",
     "status_press_button": "Press the power button once to confirm.",
     "success": "Paired. Adding the device…",
@@ -23,12 +23,13 @@
     "step_confirm": "When asked: press the power button once more to confirm.",
     "status_checking": "Looking for the device…",
     "status_retrying": "That did not work; trying again…",
-    "status_retry_pairing_mode": "The device refused the pairing. Hold the power button again for 7 seconds until the LED flashes blue.",
+    "status_retry_pairing_mode": "The device refused the pairing. Hold the power button again until the LED flashes blue (about 7 seconds), then release it.",
     "selected": "Selected",
     "pairing_busy": "Pairing…",
     "retry": "Try again",
     "cancelled": "Pairing was stopped: the dialog was closed or a new pairing was started.",
-    "refused_power_cycle": "The device refused the pairing. Holding the button again does not help, even if the LED still flashes blue: unplug the device for 10 seconds, plug it back in, then hold the power button for at least 7 seconds until the LED flashes blue, and tap Try again.",
-    "status_release_button": "Pairing mode seen. Release the button once the LED flashes blue and wait a few seconds…"
+    "refused_power_cycle": "The device refused the pairing. Holding the button again does not help, even if the LED still flashes blue: unplug the device for 10 seconds, plug it back in, then hold the power button until the LED flashes blue (about 7 seconds, not 10), release it, and tap Try again.",
+    "status_release_button": "Pairing mode seen. Release the button once the LED flashes blue and wait a few seconds…",
+    "status_known_key": "This device was added before; connecting with its saved key (no pairing mode needed)…"
   }
 }

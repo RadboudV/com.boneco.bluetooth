@@ -7,14 +7,14 @@
   "pair": {
     "intro": "Koppel je BONECO-apparaat (niet-SMART uitvoering) via Bluetooth. Zet het tijdens het koppelen dicht bij Homey. Elk apparaat binnen bereik staat apart in de lijst, met zijn Bluetooth-adres.",
     "step_close_app": "Sluit de BONECO-app op je telefoon (het apparaat accepteert maar één Bluetooth-verbinding tegelijk).",
-    "step_pairing_mode": "Als daarom gevraagd wordt: houd de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert. Knippert de led nog blauw van een eerdere poging, haal dan eerst de stekker 10 seconden uit het apparaat.",
+    "step_pairing_mode": "Als daarom gevraagd wordt: houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden) en laat hem dan meteen los. Niet 10 seconden vasthouden: dan wordt de led rood en reset het apparaat. Knippert de led nog blauw van een eerdere poging, haal dan eerst de stekker 10 seconden uit het apparaat.",
     "step_select": "Kies hieronder het apparaat en tik op Koppelen.",
     "search": "Opnieuw zoeken",
     "start": "Koppelen",
     "searching": "Zoeken naar BONECO-apparaten…",
     "none_found": "Nog geen BONECO-apparaat van dit type gevonden; er wordt verder gezocht. Een apparaat dat net is aangezet kan een paar minuten nodig hebben voordat Homey het ziet. Apparaten die al zijn toegevoegd, staan niet in de lijst.",
     "in_pairing_mode": "in koppelmodus",
-    "status_waiting_for_pairing_mode": "Houd nu de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert.",
+    "status_waiting_for_pairing_mode": "Houd nu de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden) en laat hem dan los. Niet langer dan 10 seconden.",
     "status_connecting": "Koppelmodus gevonden. Verbinden… (nog niet op een knop drukken)",
     "status_press_button": "Druk één keer op de aan/uit-knop om te bevestigen.",
     "success": "Gekoppeld. Apparaat wordt toegevoegd…",
@@ -23,12 +23,13 @@
     "step_confirm": "Als daarom gevraagd wordt: druk nog één keer op de aan/uit-knop om te bevestigen.",
     "status_checking": "Apparaat zoeken…",
     "status_retrying": "Dat lukte niet; opnieuw proberen…",
-    "status_retry_pairing_mode": "Het apparaat weigerde het koppelen. Houd de aan/uit-knop opnieuw 7 seconden ingedrukt tot de led blauw knippert.",
+    "status_retry_pairing_mode": "Het apparaat weigerde het koppelen. Houd de aan/uit-knop opnieuw ingedrukt tot de led blauw knippert (ongeveer 7 seconden) en laat hem dan los.",
     "selected": "Geselecteerd",
     "pairing_busy": "Bezig met koppelen…",
     "retry": "Opnieuw proberen",
     "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart.",
-    "refused_power_cycle": "Het apparaat weigerde het koppelen. Opnieuw de knop ingedrukt houden helpt niet, ook niet als de led nog blauw knippert: haal de stekker 10 seconden uit het apparaat, steek hem terug, houd daarna de aan/uit-knop minstens 7 seconden ingedrukt tot de led blauw knippert, en tik op Opnieuw proberen.",
-    "status_release_button": "Koppelmodus gezien. Laat de knop los zodra de led blauw knippert en wacht een paar seconden…"
+    "refused_power_cycle": "Het apparaat weigerde het koppelen. Opnieuw de knop ingedrukt houden helpt niet, ook niet als de led nog blauw knippert: haal de stekker 10 seconden uit het apparaat, steek hem terug, houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden, niet 10), laat hem los en tik op Opnieuw proberen.",
+    "status_release_button": "Koppelmodus gezien. Laat de knop los zodra de led blauw knippert en wacht een paar seconden…",
+    "status_known_key": "Dit apparaat was al eerder gekoppeld; verbinden met de opgeslagen sleutel (geen koppelmodus nodig)…"
   }
 }
