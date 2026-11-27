@@ -40,6 +40,7 @@ const HUMIDIFIER_CAPABILITIES = [
   'boneco_alarm_fan',
   'boneco_days_until_cleaning',
   'measure_signal_strength',
+  'measure_power',
 ];
 
 const SIMPLE_CLIMATE_CAPABILITIES = [
@@ -86,6 +87,15 @@ export const CAPABILITIES_BY_FAMILY: Record<DeviceFamily, string[]> = {
   [DeviceFamily.SimpleClimate]: SIMPLE_CLIMATE_CAPABILITIES,
   [DeviceFamily.TopClimate]: TOP_CLIMATE_CAPABILITIES,
   [DeviceFamily.AirFan]: AIR_FAN_CAPABILITIES,
+};
+
+/**
+ * Approximate power use in watts from the type label, per family: index 0 = standby (off),
+ * index 1-6 = fan level. Only the W400 label is known (24 V DC: standby 0.6 W, level 1 2.7 W ...
+ * level 6 11.5 W); other families get no measure_power.
+ */
+const POWER_BY_FAN_LEVEL: Partial<Record<DeviceFamily, number[]>> = {
+  [DeviceFamily.Humidifier]: [0.6, 2.7, 3.4, 4.6, 6.2, 8.6, 11.5],
 };
 
 /** Name used in messages when the exact model is not known yet. */
@@ -440,6 +450,7 @@ export default class BonecoDevice extends Homey.Device {
     await this.setValue('locked', state.locked);
     await this.setValue('boneco_fan_level', state.fanLevel >= 1 ? state.fanLevel : null);
     await this.setValue('boneco_alarm_fan', info.fanError);
+    await this.setValue('measure_power', this.approximatePower(state));
 
     if (state.isAirFan) {
       // Fans: the temperature capability is only added when the fan reports one.
@@ -487,6 +498,18 @@ export default class BonecoDevice extends Homey.Device {
     }
 
     await this.updateDeviceSettings(state, info);
+  }
+
+  /**
+   * Power from the type label: standby when off, otherwise the value for the current fan level
+   * (level 1 while the device has not reported a level yet). Null when the family has no table.
+   */
+  private approximatePower(state: DeviceState): number | null {
+    const table = POWER_BY_FAN_LEVEL[this.family];
+    if (!table) return null;
+    if (!state.enabled) return table[0];
+    const level = Math.max(1, Math.min(state.fanLevel, table.length - 1));
+    return table[level];
   }
 
   /**
