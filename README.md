@@ -1,4 +1,8 @@
-# BONECO Bluetooth for Homey (nl.boneco.test)
+# BONECO Bluetooth for Homey (com.boneco.bluetooth)
+
+App id `com.boneco.bluetooth` (until version 1.1.1 the app was `nl.boneco.test`). Homey treats a new app id as
+a different app: devices added with `nl.boneco.test` must be added again with this app, and flows that use them
+must be updated. Uninstall `nl.boneco.test` afterwards so both apps don't connect to the same device.
 
 Homey Pro app that controls **BONECO devices (non-SMART editions)** over Bluetooth Low Energy.
 The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by this app.
