@@ -28,6 +28,7 @@
     "pairing_busy": "Pairing…",
     "retry": "Try again",
     "cancelled": "Pairing was stopped: the dialog was closed or a new pairing was started.",
-    "refused_power_cycle": "The device refused the pairing. Holding the button again does not help, even if the LED still flashes blue: unplug the device for 10 seconds, plug it back in, then hold the power button for at least 7 seconds until the LED flashes blue, and tap Try again."
+    "refused_power_cycle": "The device refused the pairing. Holding the button again does not help, even if the LED still flashes blue: unplug the device for 10 seconds, plug it back in, then hold the power button for at least 7 seconds until the LED flashes blue, and tap Try again.",
+    "status_release_button": "Pairing mode seen. Release the button once the LED flashes blue and wait a few seconds…"
   }
 }

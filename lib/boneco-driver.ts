@@ -37,6 +37,14 @@ const PAIRING_MODE_SCAN_MS = 3_000;
  * this long between scans so waiting for pairing mode does not flood Homey's Bluetooth stack.
  */
 const MIN_SCAN_INTERVAL_MS = 1_000;
+/**
+ * Wait this long after the pairing flag is first seen before connecting. Hypothesis from the logs: the
+ * W400 advertises the flag as soon as the power button is held, but only accepts a pairing request once
+ * the 7 seconds are over (LED flashing blue). Our request lands ~5-6 s after the flag is seen (connect +
+ * service discovery), so it often came too early and was refused (04 00 0a); after a refusal the W400
+ * does not accept another request until it is switched off and on.
+ */
+const WAIT_AFTER_PAIRING_FLAG_MS = 6_000;
 /** Accept the pairing flag from stored advertisements when no fresh one came in this long. */
 const TRUST_STORED_ADVERTISEMENTS_AFTER_MS = 30_000;
 const PAIRING_ATTEMPTS = 3;
@@ -304,6 +312,9 @@ export default class BonecoDriver extends Homey.Driver {
       run.throwIfCancelled();
       try {
         await this.waitForPairingMode(run, connection, sendStatus);
+        run.throwIfCancelled();
+        sendStatus('release_button');
+        await new Promise((resolve) => this.homey.setTimeout(resolve, WAIT_AFTER_PAIRING_FLAG_MS));
         run.throwIfCancelled();
         sendStatus('connecting');
         return await connection.pair({ onWaitingForButton: () => sendStatus('press_button') });
