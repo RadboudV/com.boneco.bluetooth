@@ -483,6 +483,24 @@ async function main(): Promise<void> {
   await endlessConnection.dispose();
   ok('endless new nonces fail with counts, and the full login exchange is logged and recorded');
 
+  // Deleting the device while a connection is being set up must not leave that connection open.
+  {
+    const deletedFake = new FakeW400();
+    deletedFake.fullDiscoveryMs = 20;
+    deletedFake.targetedDiscovery = false;
+    const deletedKey = deletedFake.deviceKey.toString('hex');
+    const deletedConnection = new BonecoConnection(deletedFake.manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    deletedConnection.setStayConnected(true);
+    const pendingRun = deletedConnection.run(deletedKey, async (session) => session.readState());
+    await sleep(5);
+    await deletedConnection.dispose();
+    await pendingRun.catch(() => undefined);
+    await sleep(20);
+    assert.equal(deletedFake.openConnections, 0, 'no connection stays open after dispose');
+    await assert.rejects(deletedConnection.run(deletedKey, async (session) => session.readState()), /removed/);
+    ok('a connection being set up while the device is deleted is closed, and no new one is opened');
+  }
+
   // Two devices of the app scanning at the same moment take turns on the radio.
   let activeScans = 0;
   let mostActiveScans = 0;

@@ -125,9 +125,13 @@ export default class BonecoDriver extends Homey.Driver {
     };
 
     session.setHandler('discover', async (): Promise<DiscoveredDevice[]> => {
-      const found = await BonecoConnection.discoverDevices(this.ble);
+      let totalAdvertisements = 0;
+      const found = await BonecoConnection.discoverDevices(this.ble, undefined, (total) => {
+        totalAdvertisements = total;
+      });
       const bonecoNames = found.map(({ advertisement, data }) => `${advertisement.localName ?? '?'} ${advertisement.address}${data.pairingActive ? ' (pairing mode)' : ''}`);
-      this.log(`Search: ${found.length} BONECO advertisement(s)${bonecoNames.length ? `: ${bonecoNames.join(', ')}` : ''}`);
+      // The total tells "Homey's Bluetooth sees nothing at all" apart from "the BONECO device is silent".
+      this.log(`Search: ${totalAdvertisements} Bluetooth device(s), ${found.length} BONECO${bonecoNames.length ? `: ${bonecoNames.join(', ')}` : ''}`);
       const pairedUuids = new Set(this.allAppDevices().map((device) => device.getData().id));
       return found
         .filter(({ advertisement }) => (repairDevice

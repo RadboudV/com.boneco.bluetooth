@@ -136,7 +136,10 @@ export default class BonecoDevice extends Homey.Device {
   private consecutiveFailures = 0;
   /** Polls in a row in which the device refused the login (each already retried once). */
   private consecutiveLoginRefusals = 0;
-  private stopped = false;
+  /** Device deleted or app stopping: nothing may poll, reconnect or write capabilities any more. */
+  private removed = false;
+  /** Polling paused while a repair uses the Bluetooth connection. */
+  private pollingPaused = false;
   private followingFanRamp = false;
   /** The Bluetooth module versions are read once after start-up (they only change with a firmware update). */
   private moduleInfoRead = false;
@@ -239,17 +242,18 @@ export default class BonecoDevice extends Homey.Device {
     await this.setStoreValue('deviceKey', deviceKeyHex);
     this.consecutiveFailures = 0;
     await this.setAvailable();
-    this.schedulePoll(1000);
+    this.resumePolling(1000);
   }
 
   /** Called by the driver when a repair failed: go back to normal polling with the old key. */
   async resumeAfterFailedRepair(): Promise<void> {
-    this.schedulePoll(1000);
+    this.resumePolling(1000);
   }
 
   /** Called by the driver before pairing again, so the device is free for the pairing connection. */
   async releaseConnection(): Promise<void> {
-    this.stopPolling();
+    this.pollingPaused = true;
+    this.clearPollTimer();
     await this.connection.dispose().catch(this.error.bind(this));
     this.connection = this.createConnection();
   }
@@ -291,20 +295,36 @@ export default class BonecoDevice extends Homey.Device {
   // Polling
   // -------------------------------------------------------------------------
 
+  /** True when the device was deleted or polling is paused for a repair. */
+  private get stopped(): boolean {
+    return this.removed || this.pollingPaused;
+  }
+
   private async shutDown(): Promise<void> {
-    this.stopPolling();
+    this.removed = true;
+    this.clearPollTimer();
     await this.connection?.dispose().catch(this.error.bind(this));
   }
 
-  private stopPolling(): void {
-    this.stopped = true;
+  private clearPollTimer(): void {
     if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
     this.pollTimer = undefined;
   }
 
+  /** Continue polling after a repair (successful or not). */
+  private resumePolling(delayMs?: number): void {
+    this.pollingPaused = false;
+    this.schedulePoll(delayMs);
+  }
+
+  /**
+   * Plan the next poll. Does nothing once the device is deleted or while a repair runs: before 1.1.6
+   * a poll that was running when the device was deleted planned the next one again, so a deleted
+   * device kept the W400 connected (and invisible for pairing) until the app restarted.
+   */
   private schedulePoll(delayMs?: number): void {
-    if (this.pollTimer) this.homey.clearTimeout(this.pollTimer);
-    this.stopped = false;
+    this.clearPollTimer();
+    if (this.stopped) return;
     const minimumSeconds = this.stayConnected ? MIN_POLL_INTERVAL_STAY_CONNECTED_S : MIN_POLL_INTERVAL_S;
     const intervalMs = Math.max(minimumSeconds, Number(this.getSetting('poll_interval')) || 60) * 1000;
     this.pollTimer = this.homey.setTimeout(() => this.poll(), delayMs ?? intervalMs);
@@ -326,6 +346,7 @@ export default class BonecoDevice extends Homey.Device {
    * Tracks failures and availability.
    */
   private async withDevice(work: (session: ConnectedSession) => Promise<void>): Promise<void> {
+    if (this.removed) throw new Error('The device was deleted');
     try {
       await this.connection.run(this.getStoreValue('deviceKey'), async (session) => {
         await work(session);
@@ -345,6 +366,7 @@ export default class BonecoDevice extends Homey.Device {
       this.consecutiveLoginRefusals = 0;
       if (!this.getAvailable()) await this.setAvailable();
     } catch (error) {
+      if (this.removed) throw error;
       this.consecutiveFailures++;
       this.consecutiveLoginRefusals = error instanceof AuthRejectedError ? this.consecutiveLoginRefusals + 1 : 0;
       const message = error instanceof Error ? error.message : String(error);
@@ -517,6 +539,7 @@ export default class BonecoDevice extends Homey.Device {
    * so it can be read in the Homey app without the developer CLI.
    */
   private async recordLastError(message: string): Promise<void> {
+    if (this.removed) return;
     const when = new Date().toLocaleString('nl-NL', { timeZone: this.homey.clock.getTimezone() });
     const events = this.connection.recentEvents.join(' | ');
     const text = `${when}: ${message} ‖ ${events}`.slice(0, MAX_LAST_ERROR_LENGTH);
@@ -525,7 +548,7 @@ export default class BonecoDevice extends Homey.Device {
 
   /** Set a capability value when the device has the capability and the value changed. */
   private async setValue(capability: string, value: unknown): Promise<void> {
-    if (!this.hasCapability(capability) || this.getCapabilityValue(capability) === value) return;
+    if (this.removed || !this.hasCapability(capability) || this.getCapabilityValue(capability) === value) return;
     await this.setCapabilityValue(capability, value).catch(this.error.bind(this));
   }
 
@@ -568,6 +591,7 @@ export default class BonecoDevice extends Homey.Device {
 
   /** Write settings, only the ones that changed. */
   private async updateChangedSettings(wanted: Record<string, string | number>): Promise<void> {
+    if (this.removed) return;
     const changed: Record<string, string | number> = {};
     for (const [key, value] of Object.entries(wanted)) {
       if (this.getSetting(key) !== value) changed[key] = value;
