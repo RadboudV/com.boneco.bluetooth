@@ -7,7 +7,7 @@
   "pair": {
     "intro": "Pair your BONECO device (non-SMART edition) over Bluetooth. Keep it close to Homey during pairing. Each device in range is listed separately, with its Bluetooth address.",
     "step_close_app": "Close the BONECO app on your phone (the device accepts only one Bluetooth connection at a time).",
-    "step_pairing_mode": "When asked: press and hold the power button for at least 7 seconds, until the LED flashes blue.",
+    "step_pairing_mode": "When asked: press and hold the power button for at least 7 seconds, until the LED flashes blue. If the LED already flashes blue from an earlier attempt, first unplug the device for 10 seconds.",
     "step_select": "Select the device below and tap Pair.",
     "search": "Search again",
     "start": "Pair",
@@ -27,6 +27,7 @@
     "selected": "Selected",
     "pairing_busy": "Pairing…",
     "retry": "Try again",
-    "cancelled": "Pairing was stopped: the dialog was closed or a new pairing was started."
+    "cancelled": "Pairing was stopped: the dialog was closed or a new pairing was started.",
+    "refused_power_cycle": "The device refused the pairing. Holding the button again does not help, even if the LED still flashes blue: unplug the device for 10 seconds, plug it back in, then hold the power button for at least 7 seconds until the LED flashes blue, and tap Try again."
   }
 }

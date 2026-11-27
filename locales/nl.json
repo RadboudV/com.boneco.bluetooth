@@ -7,7 +7,7 @@
   "pair": {
     "intro": "Koppel je BONECO-apparaat (niet-SMART uitvoering) via Bluetooth. Zet het tijdens het koppelen dicht bij Homey. Elk apparaat binnen bereik staat apart in de lijst, met zijn Bluetooth-adres.",
     "step_close_app": "Sluit de BONECO-app op je telefoon (het apparaat accepteert maar één Bluetooth-verbinding tegelijk).",
-    "step_pairing_mode": "Als daarom gevraagd wordt: houd de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert.",
+    "step_pairing_mode": "Als daarom gevraagd wordt: houd de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert. Knippert de led nog blauw van een eerdere poging, haal dan eerst de stekker 10 seconden uit het apparaat.",
     "step_select": "Kies hieronder het apparaat en tik op Koppelen.",
     "search": "Opnieuw zoeken",
     "start": "Koppelen",
@@ -27,6 +27,7 @@
     "selected": "Geselecteerd",
     "pairing_busy": "Bezig met koppelen…",
     "retry": "Opnieuw proberen",
-    "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart."
+    "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart.",
+    "refused_power_cycle": "Het apparaat weigerde het koppelen. Opnieuw de knop ingedrukt houden helpt niet, ook niet als de led nog blauw knippert: haal de stekker 10 seconden uit het apparaat, steek hem terug, houd daarna de aan/uit-knop minstens 7 seconden ingedrukt tot de led blauw knippert, en tik op Opnieuw proberen."
   }
 }

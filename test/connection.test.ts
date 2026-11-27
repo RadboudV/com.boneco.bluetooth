@@ -21,6 +21,7 @@ const FAST_TIMINGS = {
   pairingTimeoutMs: 1_000,
   idleDisconnectMs: 150,
   retryDelayMs: 20,
+  pairingSettleMs: 5,
   connectTimeoutMs: 300,
   signalRefreshMs: 60_000,
 };

@@ -32,6 +32,11 @@ interface DiscoveredDevice {
 
 const WAIT_FOR_PAIRING_MODE_MS = 90_000;
 const PAIRING_MODE_SCAN_MS = 3_000;
+/**
+ * Homey often answers a scan at once from its cache (25 scans a second were logged); wait at least
+ * this long between scans so waiting for pairing mode does not flood Homey's Bluetooth stack.
+ */
+const MIN_SCAN_INTERVAL_MS = 1_000;
 /** Accept the pairing flag from stored advertisements when no fresh one came in this long. */
 const TRUST_STORED_ADVERTISEMENTS_AFTER_MS = 30_000;
 const PAIRING_ATTEMPTS = 3;
@@ -304,10 +309,17 @@ export default class BonecoDriver extends Homey.Driver {
         return await connection.pair({ onWaitingForButton: () => sendStatus('press_button') });
       } catch (error) {
         if (run.cancelled) throw new PairingCancelledError('Pairing was stopped');
+        if (error instanceof AuthRejectedError) {
+          // The W400 refused the pairing. Its LED keeps flashing blue, but holding the button again does not
+          // help: only switching it off and on (then 7 s) starts a pairing it accepts. Stop here and tell the user,
+          // instead of retrying on the (stale) pairing flag Homey reports about 25 s later.
+          this.log(`Pairing ${run.number}: attempt ${attempt} refused:`, errorMessage(error));
+          throw new Error(this.homey.__('pair.refused_power_cycle'));
+        }
         lastError = error;
         this.log(`Pairing ${run.number}: attempt ${attempt} failed:`, errorMessage(error));
         if (attempt < PAIRING_ATTEMPTS) {
-          sendStatus(error instanceof AuthRejectedError ? 'retry_pairing_mode' : 'retrying', errorMessage(error));
+          sendStatus('retrying', errorMessage(error));
           await new Promise((resolve) => this.homey.setTimeout(resolve, 1500));
         }
       }
@@ -335,6 +347,7 @@ export default class BonecoDriver extends Homey.Driver {
           + `(${scanCounts.fresh}x fresh), pairing flag ${scanCounts.pairingFlag}x`);
         lastSummaryAt = Date.now();
       }
+      const scanStartedAt = Date.now();
       try {
         const data = await connection.scanForDevice(PAIRING_MODE_SCAN_MS);
         scanCounts.scans++;
@@ -357,6 +370,10 @@ export default class BonecoDriver extends Homey.Driver {
       if (!announced) {
         sendStatus('waiting_for_pairing_mode');
         announced = true;
+      }
+      const scanDurationMs = Date.now() - scanStartedAt;
+      if (scanDurationMs < MIN_SCAN_INTERVAL_MS) {
+        await new Promise((resolve) => this.homey.setTimeout(resolve, MIN_SCAN_INTERVAL_MS - scanDurationMs));
       }
     }
     throw new Error('The device did not enter pairing mode within 90 seconds');
