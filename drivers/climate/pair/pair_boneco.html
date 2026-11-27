@@ -143,23 +143,62 @@
       setPairButton(true);
       searchButton.classList.add('boneco-hidden');
       showStatus('pair.status_checking');
-      Homey.emit('start_pairing', selectedDevice).then(function (result) {
-        if (result && result.repaired) {
-          showStatus('pair.repaired');
-          Homey.done();
-          return;
-        }
-        showStatus('pair.success');
-        return Homey.createDevice(result).then(function () {
-          Homey.done();
-        });
+      // Pairing runs in the background (it can take minutes); the outcome arrives as an event,
+      // and is also polled in case an event is missed.
+      Homey.emit('start_pairing', selectedDevice).then(function () {
+        pollTimer = setInterval(pollOutcome, OUTCOME_POLL_MS);
+      }).catch(pairingFailed);
+    });
+
+    var OUTCOME_POLL_MS = 5000;
+    var pollTimer = null;
+    var finished = false;
+
+    function stopPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
+    }
+
+    function pairingDone(result) {
+      if (finished) return;
+      finished = true;
+      stopPolling();
+      if (result && result.repaired) {
+        showStatus('pair.repaired');
+        Homey.done();
+        return;
+      }
+      showStatus('pair.success');
+      Homey.createDevice(result).then(function () {
+        Homey.done();
       }).catch(function (error) {
-        busy = false;
-        setPairButton(false);
-        pairButton.textContent = Homey.__('pair.retry');
-        searchButton.classList.remove('boneco-hidden');
-        showStatus('pair.failed', 'error', error.message || String(error));
+        finished = false;
+        pairingFailed(error);
       });
+    }
+
+    function pairingFailed(error) {
+      stopPolling();
+      busy = false;
+      setPairButton(false);
+      pairButton.textContent = Homey.__('pair.retry');
+      searchButton.classList.remove('boneco-hidden');
+      var message = error && error.message ? error.message : String(error);
+      showStatus('pair.failed', 'error', message);
+    }
+
+    function pollOutcome() {
+      Homey.emit('get_pairing_outcome').then(function (outcome) {
+        if (!outcome || outcome.state === 'running') return;
+        if (outcome.state === 'done') pairingDone(outcome.result);
+        else pairingFailed({ message: outcome.message });
+      }).catch(function () { /* the next poll tries again */ });
+    }
+
+    Homey.on('pairing_done', pairingDone);
+    Homey.on('pairing_failed', function (failure) {
+      if (!pairing) return;
+      pairingFailed(failure);
     });
 
     if (typeof Homey.ready === 'function') Homey.ready();

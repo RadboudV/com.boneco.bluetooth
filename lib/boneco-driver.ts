@@ -126,6 +126,8 @@ export default class BonecoDriver extends Homey.Driver {
 
     session.setHandler('discover', async (): Promise<DiscoveredDevice[]> => {
       const found = await BonecoConnection.discoverDevices(this.ble);
+      const bonecoNames = found.map(({ advertisement, data }) => `${advertisement.localName ?? '?'} ${advertisement.address}${data.pairingActive ? ' (pairing mode)' : ''}`);
+      this.log(`Search: ${found.length} BONECO advertisement(s)${bonecoNames.length ? `: ${bonecoNames.join(', ')}` : ''}`);
       const pairedUuids = new Set(this.allAppDevices().map((device) => device.getData().id));
       return found
         .filter(({ advertisement }) => (repairDevice
@@ -152,10 +154,50 @@ export default class BonecoDriver extends Homey.Driver {
       }
     });
 
+    /** Outcome of this dialog's last pairing run, for a view that missed the pairing_done/failed event. */
+    let sessionOutcome: { state: 'running' | 'done' | 'failed'; result?: unknown; message?: string } | undefined;
+    let sessionStarts = 0;
+    session.setHandler('get_pairing_outcome', async () => sessionOutcome ?? null);
+
+    /*
+     * start_pairing answers at once and pairs in the background: the view's call to a handler times out
+     * long before a pairing that waits for pairing mode and the button press is done. The view then
+     * thought pairing had failed (and offered to retry, starting a second run) while the first run still
+     * went on, and a successful run had nobody left to create the device. The outcome now comes as a
+     * pairing_done / pairing_failed event, and can also be asked with get_pairing_outcome.
+     */
     session.setHandler('start_pairing', async (selected: DiscoveredDevice) => {
+      sessionOutcome = { state: 'running' };
+      const startNumber = ++sessionStarts;
+      const runPromise = this.runPairing(selected, repairDevice, sendStatus, (run) => {
+        sessionRun = run;
+      });
+      runPromise.then((result) => {
+        sessionOutcome = { state: 'done', result };
+        session.emit('pairing_done', result).catch(() => undefined);
+      }, (error) => {
+        const message = errorMessage(error);
+        // An older run of this dialog that ends after a newer one started must not report over it.
+        if (startNumber !== sessionStarts) return;
+        sessionOutcome = { state: 'failed', message };
+        this.log('Pairing failed:', message);
+        session.emit('pairing_failed', { message }).catch(() => undefined);
+      });
+      return { started: true };
+    });
+  }
+
+  /** One pairing run: stops a previous run, waits for pairing mode, pairs, and returns the device to create. */
+  private async runPairing(
+    selected: DiscoveredDevice,
+    repairDevice: BonecoDevice | undefined,
+    sendStatus: (status: string, detail?: string) => void,
+    onRunCreated: (run: PairingRun) => void,
+  ): Promise<unknown> {
+    {
       const previousRun = activePairingRun;
       const run = new PairingRun();
-      sessionRun = run;
+      onRunCreated(run);
       activePairingRun = run;
       if (previousRun && !previousRun.cancelled) {
         this.log(`Pairing ${run.number}: stopping pairing ${previousRun.number} first`);
@@ -205,7 +247,7 @@ export default class BonecoDriver extends Homey.Driver {
         if (activePairingRun === run) activePairingRun = undefined;
         markFinished();
       }
-    });
+    }
   }
 
   /**
@@ -279,10 +321,22 @@ export default class BonecoDriver extends Homey.Driver {
     const deadline = startedAt + WAIT_FOR_PAIRING_MODE_MS;
     let announced = false;
     let freshAdvertisementSeen = false;
+    // Diagnostics: does Homey see the device at all while we wait? Summarised every 15 seconds.
+    const scanCounts = { scans: 0, seen: 0, fresh: 0, pairingFlag: 0 };
+    let lastSummaryAt = startedAt;
     while (Date.now() < deadline) {
       run.throwIfCancelled();
+      if (Date.now() - lastSummaryAt >= 15_000) {
+        this.log(`Pairing ${run.number}: waiting for pairing mode, ${scanCounts.scans} scans: device seen ${scanCounts.seen}x `
+          + `(${scanCounts.fresh}x fresh), pairing flag ${scanCounts.pairingFlag}x`);
+        lastSummaryAt = Date.now();
+      }
       try {
         const data = await connection.scanForDevice(PAIRING_MODE_SCAN_MS);
+        scanCounts.scans++;
+        if (data) scanCounts.seen++;
+        if (data?.fresh) scanCounts.fresh++;
+        if (data?.pairingActive) scanCounts.pairingFlag++;
         if (data?.fresh) freshAdvertisementSeen = true;
         // Only trust the pairing flag of a fresh advertisement: a stored copy may still show an
         // old pairing mode (or miss a new one). If Homey returns no fresh advertisement at all for
