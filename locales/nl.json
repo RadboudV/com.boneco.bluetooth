@@ -12,7 +12,7 @@
     "search": "Opnieuw zoeken",
     "start": "Koppelen",
     "searching": "Zoeken naar BONECO-apparaten…",
-    "none_found": "Geen BONECO-apparaat van dit type gevonden. Controleer of het aan staat en dicht bij Homey staat, en zoek opnieuw. Apparaten die al zijn toegevoegd, staan niet in de lijst.",
+    "none_found": "Nog geen BONECO-apparaat van dit type gevonden; er wordt verder gezocht. Een apparaat dat net is aangezet kan een paar minuten nodig hebben voordat Homey het ziet. Apparaten die al zijn toegevoegd, staan niet in de lijst.",
     "in_pairing_mode": "in koppelmodus",
     "status_waiting_for_pairing_mode": "Houd nu de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert.",
     "status_connecting": "Koppelmodus gevonden. Verbinden… (nog niet op een knop drukken)",
@@ -23,6 +23,10 @@
     "step_confirm": "Als daarom gevraagd wordt: druk nog één keer op de aan/uit-knop om te bevestigen.",
     "status_checking": "Apparaat zoeken…",
     "status_retrying": "Dat lukte niet; opnieuw proberen…",
-    "status_retry_pairing_mode": "Het apparaat weigerde het koppelen. Houd de aan/uit-knop opnieuw 7 seconden ingedrukt tot de led blauw knippert."
+    "status_retry_pairing_mode": "Het apparaat weigerde het koppelen. Houd de aan/uit-knop opnieuw 7 seconden ingedrukt tot de led blauw knippert.",
+    "selected": "Geselecteerd",
+    "pairing_busy": "Bezig met koppelen…",
+    "retry": "Opnieuw proberen",
+    "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart."
   }
 }

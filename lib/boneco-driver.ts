@@ -44,6 +44,34 @@ const DRIVER_NAME_BY_FAMILY: Record<DeviceFamily, string> = {
   [DeviceFamily.AirFan]: 'Fan F225 / F235 / X500',
 };
 
+/** Thrown when a pairing run is stopped because the dialog closed or a new pairing started. */
+class PairingCancelledError extends Error {}
+
+/**
+ * One pairing attempt sequence. Only one runs at a time in the whole app: the device accepts one
+ * Bluetooth login at a time, and parallel runs on the same device (an old pairing dialog that kept
+ * waiting for pairing mode, a second tap on Pair) make the device refuse the login of all of them.
+ */
+class PairingRun {
+  private static nextNumber = 1;
+  readonly number = PairingRun.nextNumber++;
+  cancelled = false;
+  connection?: BonecoConnection;
+  finished: Promise<void> = Promise.resolve();
+
+  /** Stop the run: it ends at its next check, and an open pairing connection is closed. */
+  cancel(): void {
+    this.cancelled = true;
+    this.connection?.dispose().catch(() => undefined);
+  }
+
+  throwIfCancelled(): void {
+    if (this.cancelled) throw new PairingCancelledError('Pairing was stopped');
+  }
+}
+
+let activePairingRun: PairingRun | undefined;
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -115,14 +143,39 @@ export default class BonecoDriver extends Homey.Driver {
         });
     });
 
+    let sessionRun: PairingRun | undefined;
+    // The dialog was closed: stop its pairing instead of letting it wait for pairing mode in the background.
+    session.setHandler('disconnect', async () => {
+      if (sessionRun && !sessionRun.cancelled) {
+        this.log(`Pairing ${sessionRun.number}: dialog closed, stopping`);
+        sessionRun.cancel();
+      }
+    });
+
     session.setHandler('start_pairing', async (selected: DiscoveredDevice) => {
+      const previousRun = activePairingRun;
+      const run = new PairingRun();
+      sessionRun = run;
+      activePairingRun = run;
+      if (previousRun && !previousRun.cancelled) {
+        this.log(`Pairing ${run.number}: stopping pairing ${previousRun.number} first`);
+        previousRun.cancel();
+      }
+      // Wait until the previous run has closed its connection before connecting again.
+      await previousRun?.finished;
+      let markFinished = () => undefined as void;
+      run.finished = new Promise<void>((resolve) => {
+        markFinished = resolve;
+      });
+
       // Stop the device's own polling so it does not compete for the single Bluetooth connection.
       if (repairDevice) await repairDevice.releaseConnection();
-      const connection = new BonecoConnection(this.ble, selected.peripheralUuid, this.log.bind(this));
+      const connection = new BonecoConnection(this.ble, selected.peripheralUuid, (...args: unknown[]) => this.log(`Pairing ${run.number}:`, ...args));
       connection.deviceFamily = this.family;
       connection.deviceLabel = repairDevice?.modelLabel ?? 'BONECO device';
+      run.connection = connection;
       try {
-        const result = await this.pairWithRetries(connection, sendStatus);
+        const result = await this.pairWithRetries(run, connection, sendStatus);
         this.checkDeviceType(result.info.deviceType);
 
         if (repairDevice) {
@@ -143,9 +196,14 @@ export default class BonecoDriver extends Homey.Driver {
         };
       } catch (error) {
         if (repairDevice) await repairDevice.resumeAfterFailedRepair();
+        if (error instanceof PairingCancelledError || run.cancelled) {
+          throw new Error(this.homey.__('pair.cancelled'));
+        }
         throw error;
       } finally {
-        await connection.dispose();
+        await connection.dispose().catch(() => undefined);
+        if (activePairingRun === run) activePairingRun = undefined;
+        markFinished();
       }
     });
   }
@@ -186,18 +244,22 @@ export default class BonecoDriver extends Homey.Driver {
   }
 
   private async pairWithRetries(
+    run: PairingRun,
     connection: BonecoConnection,
     sendStatus: (status: string, detail?: string) => void,
   ): Promise<{ deviceKeyHex: string; name: string; info: { deviceType: number; softwareVersion: string; hardwareVersion: string; serialNumber: number } }> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= PAIRING_ATTEMPTS; attempt++) {
+      run.throwIfCancelled();
       try {
-        await this.waitForPairingMode(connection, sendStatus);
+        await this.waitForPairingMode(run, connection, sendStatus);
+        run.throwIfCancelled();
         sendStatus('connecting');
         return await connection.pair({ onWaitingForButton: () => sendStatus('press_button') });
       } catch (error) {
+        if (run.cancelled) throw new PairingCancelledError('Pairing was stopped');
         lastError = error;
-        this.log(`Pairing attempt ${attempt} failed:`, errorMessage(error));
+        this.log(`Pairing ${run.number}: attempt ${attempt} failed:`, errorMessage(error));
         if (attempt < PAIRING_ATTEMPTS) {
           sendStatus(error instanceof AuthRejectedError ? 'retry_pairing_mode' : 'retrying', errorMessage(error));
           await new Promise((resolve) => this.homey.setTimeout(resolve, 1500));
@@ -209,6 +271,7 @@ export default class BonecoDriver extends Homey.Driver {
 
   /** Short repeated scans until the device advertises pairing mode. */
   private async waitForPairingMode(
+    run: PairingRun,
     connection: BonecoConnection,
     sendStatus: (status: string, detail?: string) => void,
   ): Promise<void> {
@@ -217,6 +280,7 @@ export default class BonecoDriver extends Homey.Driver {
     let announced = false;
     let freshAdvertisementSeen = false;
     while (Date.now() < deadline) {
+      run.throwIfCancelled();
       try {
         const data = await connection.scanForDevice(PAIRING_MODE_SCAN_MS);
         if (data?.fresh) freshAdvertisementSeen = true;
@@ -225,7 +289,7 @@ export default class BonecoDriver extends Homey.Driver {
         // a while, fall back to the stored ones rather than never pairing.
         const trustStored = !freshAdvertisementSeen && Date.now() - startedAt > TRUST_STORED_ADVERTISEMENTS_AFTER_MS;
         if (data?.pairingActive && (data.fresh || trustStored)) {
-          this.log(`Pairing mode detected (${data.fresh ? 'fresh' : 'stored'} advertisement)`);
+          this.log(`Pairing ${run.number}: pairing mode detected (${data.fresh ? 'fresh' : 'stored'} advertisement)`);
           return;
         }
       } catch (error) {

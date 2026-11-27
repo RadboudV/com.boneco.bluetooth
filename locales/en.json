@@ -12,7 +12,7 @@
     "search": "Search again",
     "start": "Pair",
     "searching": "Searching for BONECO devices…",
-    "none_found": "No BONECO device of this type found. Make sure it is switched on and close to Homey, then search again. Devices that are already added are not listed.",
+    "none_found": "No BONECO device of this type found yet; still searching. A device that was just switched on can take a few minutes before Homey sees it. Devices that are already added are not listed.",
     "in_pairing_mode": "in pairing mode",
     "status_waiting_for_pairing_mode": "Now press and hold the power button for at least 7 seconds, until the LED flashes blue.",
     "status_connecting": "Pairing mode detected. Connecting… (do not press any button yet)",
@@ -23,6 +23,10 @@
     "step_confirm": "When asked: press the power button once more to confirm.",
     "status_checking": "Looking for the device…",
     "status_retrying": "That did not work; trying again…",
-    "status_retry_pairing_mode": "The device refused the pairing. Hold the power button again for 7 seconds until the LED flashes blue."
+    "status_retry_pairing_mode": "The device refused the pairing. Hold the power button again for 7 seconds until the LED flashes blue.",
+    "selected": "Selected",
+    "pairing_busy": "Pairing…",
+    "retry": "Try again",
+    "cancelled": "Pairing was stopped: the dialog was closed or a new pairing was started."
   }
 }
