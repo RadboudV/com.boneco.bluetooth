@@ -29,6 +29,8 @@ interface DiscoveredDevice {
   name: string;
   pairingActive: boolean;
   rssi: number | null;
+  /** Key typed in the pairing screen (32 hex characters), from an earlier pairing or a log. */
+  deviceKey?: string;
 }
 
 const WAIT_FOR_PAIRING_MODE_MS = 90_000;
@@ -249,7 +251,7 @@ export default class BonecoDriver extends Homey.Driver {
       connection.deviceLabel = repairDevice?.modelLabel ?? 'BONECO device';
       run.connection = connection;
       try {
-        const result = await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus)
+        const result = await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus, selected.deviceKey)
           ?? await this.pairWithRetries(run, connection, selected.peripheralUuid, sendStatus);
         this.rememberKey(selected.peripheralUuid, result.deviceKeyHex);
         this.checkDeviceType(result.info.deviceType);
@@ -329,9 +331,15 @@ export default class BonecoDriver extends Homey.Driver {
     connection: BonecoConnection,
     peripheralUuid: string,
     sendStatus: (status: string, detail?: string) => void,
+    enteredKey?: string,
   ): Promise<{ deviceKeyHex: string; name: string; info: { deviceType: number; softwareVersion: string; hardwareVersion: string; serialNumber: number } } | undefined> {
-    const knownKey = this.knownKey(peripheralUuid);
-    if (!knownKey) return undefined;
+    const validEnteredKey = enteredKey && /^[0-9a-f]{32}$/i.test(enteredKey) ? enteredKey.toLowerCase() : undefined;
+    const knownKey = validEnteredKey ?? this.knownKey(peripheralUuid);
+    if (!knownKey) {
+      this.log(`Pairing ${run.number}: no saved key for this device, pairing`);
+      return undefined;
+    }
+    this.log(`Pairing ${run.number}: trying the ${validEnteredKey ? 'entered' : 'saved'} key first`);
     run.throwIfCancelled();
     sendStatus('known_key');
     try {

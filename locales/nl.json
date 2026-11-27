@@ -30,6 +30,9 @@
     "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart.",
     "refused_power_cycle": "Het apparaat weigerde het koppelen. Opnieuw de knop ingedrukt houden helpt niet, ook niet als de led nog blauw knippert: haal de stekker 10 seconden uit het apparaat, steek hem terug, houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden, niet 10), laat hem los en tik op Opnieuw proberen.",
     "status_release_button": "Koppelmodus gezien. Laat de knop los zodra de led blauw knippert en wacht een paar seconden…",
-    "status_known_key": "Dit apparaat was al eerder gekoppeld; verbinden met de opgeslagen sleutel (geen koppelmodus nodig)…"
+    "status_known_key": "Dit apparaat was al eerder gekoppeld; verbinden met de opgeslagen sleutel (geen koppelmodus nodig)…",
+    "key_title": "Ik heb de apparaatsleutel al (optioneel)",
+    "key_hint": "Heb je de sleutel van dit apparaat van een eerdere koppeling (32 tekens, bijvoorbeeld uit het app-logboek), vul hem dan hier in. Het apparaat wordt dan zonder koppelmodus toegevoegd. Laat leeg om normaal te koppelen.",
+    "key_invalid": "De apparaatsleutel moet 32 tekens zijn, 0-9 en a-f."
   }
 }

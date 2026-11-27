@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.boneco.bluetooth",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "compatibility": ">=12.2.0",
   "runtime": "nodejs",
   "sdk": 3,
@@ -51,6 +51,1368 @@
       }
     }
   },
+  "capabilities": {
+    "boneco_air_quality": {
+      "type": "number",
+      "title": {
+        "en": "Air quality (1 good – 5 bad)",
+        "nl": "Luchtkwaliteit (1 goed – 5 slecht)"
+      },
+      "min": 1,
+      "max": 5,
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": true,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/humidity.svg"
+    },
+    "boneco_alarm_change_water": {
+      "type": "boolean",
+      "title": {
+        "en": "Change the water",
+        "nl": "Water verversen"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Water change needed",
+        "nl": "Water verversen nodig"
+      },
+      "insightsTitleFalse": {
+        "en": "Water changed",
+        "nl": "Water ververst"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/water.svg"
+    },
+    "boneco_alarm_cleaning": {
+      "type": "boolean",
+      "title": {
+        "en": "Cleaning needed",
+        "nl": "Reinigen nodig"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Cleaning needed",
+        "nl": "Reinigen nodig"
+      },
+      "insightsTitleFalse": {
+        "en": "Cleaning done",
+        "nl": "Gereinigd"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_alarm_fan": {
+      "type": "boolean",
+      "title": {
+        "en": "Fan error",
+        "nl": "Ventilatorfout"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Fan error",
+        "nl": "Ventilatorfout"
+      },
+      "insightsTitleFalse": {
+        "en": "Fan OK",
+        "nl": "Ventilator in orde"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/fan.svg"
+    },
+    "boneco_alarm_filter": {
+      "type": "boolean",
+      "title": {
+        "en": "Replace filter",
+        "nl": "Filter vervangen"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Filter replacement needed",
+        "nl": "Filter vervangen nodig"
+      },
+      "insightsTitleFalse": {
+        "en": "Filter replaced",
+        "nl": "Filter vervangen"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_alarm_front_cover": {
+      "type": "boolean",
+      "title": {
+        "en": "Front cover open",
+        "nl": "Voorkap open"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Front cover open",
+        "nl": "Voorkap open"
+      },
+      "insightsTitleFalse": {
+        "en": "Front cover closed",
+        "nl": "Voorkap dicht"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_alarm_iss": {
+      "type": "boolean",
+      "title": {
+        "en": "Replace Ionic Silver Stick",
+        "nl": "Ionic Silver Stick vervangen"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "ISS replacement needed",
+        "nl": "ISS vervangen nodig"
+      },
+      "insightsTitleFalse": {
+        "en": "ISS replaced",
+        "nl": "ISS vervangen"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_alarm_no_water": {
+      "type": "boolean",
+      "title": {
+        "en": "Water tank empty",
+        "nl": "Watertank leeg"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Water tank empty",
+        "nl": "Watertank leeg"
+      },
+      "insightsTitleFalse": {
+        "en": "Water tank refilled",
+        "nl": "Watertank bijgevuld"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/water.svg"
+    },
+    "boneco_days_until_cleaning": {
+      "type": "number",
+      "title": {
+        "en": "Days until cleaning",
+        "nl": "Dagen tot reinigen"
+      },
+      "units": {
+        "en": "days",
+        "nl": "dagen"
+      },
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_days_until_filter": {
+      "type": "number",
+      "title": {
+        "en": "Days until filter replacement",
+        "nl": "Dagen tot filter vervangen"
+      },
+      "units": {
+        "en": "days",
+        "nl": "dagen"
+      },
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/clean.svg"
+    },
+    "boneco_fan_level": {
+      "type": "number",
+      "title": {
+        "en": "Fan level",
+        "nl": "Ventilatorstand"
+      },
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "decimals": 0,
+      "getable": true,
+      "setable": true,
+      "insights": true,
+      "uiComponent": "slider",
+      "icon": "/assets/icons/fan.svg"
+    },
+    "boneco_humidity_setpoint": {
+      "type": "number",
+      "title": {
+        "en": "Humidity setpoint",
+        "nl": "Ingestelde luchtvochtigheid"
+      },
+      "units": {
+        "en": "%"
+      },
+      "min": 0,
+      "max": 100,
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": true,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/humidity.svg"
+    },
+    "boneco_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Mode",
+        "nl": "Modus"
+      },
+      "values": [
+        {
+          "id": "normal",
+          "title": {
+            "en": "Normal",
+            "nl": "Normaal"
+          }
+        },
+        {
+          "id": "auto",
+          "title": {
+            "en": "Auto",
+            "nl": "Automatisch"
+          }
+        },
+        {
+          "id": "sleep",
+          "title": {
+            "en": "Sleep",
+            "nl": "Slaap"
+          }
+        },
+        {
+          "id": "baby",
+          "title": {
+            "en": "Baby",
+            "nl": "Baby"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "icon": "/assets/icons/mode.svg"
+    },
+    "boneco_operating_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Operating mode",
+        "nl": "Werking"
+      },
+      "values": [
+        {
+          "id": "humidifier",
+          "title": {
+            "en": "Humidify",
+            "nl": "Bevochtigen"
+          }
+        },
+        {
+          "id": "purifier",
+          "title": {
+            "en": "Purify",
+            "nl": "Zuiveren"
+          }
+        },
+        {
+          "id": "hybrid",
+          "title": {
+            "en": "Humidify + purify",
+            "nl": "Bevochtigen + zuiveren"
+          }
+        }
+      ],
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "icon": "/assets/icons/mode.svg"
+    },
+    "boneco_voc": {
+      "type": "number",
+      "title": {
+        "en": "VOC",
+        "nl": "VOC"
+      },
+      "units": {
+        "en": "µg/m³"
+      },
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "insights": true,
+      "uiComponent": "sensor",
+      "icon": "/assets/icons/humidity.svg"
+    }
+  },
+  "drivers": [
+    {
+      "id": "climate",
+      "name": {
+        "en": "H300 / H320 / H400 / H500 / H600 hybrid",
+        "nl": "H300 / H320 / H400 / H500 / H600 hybride"
+      },
+      "class": "humidifier",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "ble"
+      ],
+      "capabilities": [
+        "onoff",
+        "target_humidity",
+        "boneco_humidity_setpoint",
+        "measure_humidity",
+        "measure_temperature",
+        "boneco_operating_mode",
+        "boneco_mode",
+        "boneco_fan_level",
+        "locked",
+        "boneco_alarm_no_water",
+        "boneco_alarm_filter",
+        "boneco_alarm_cleaning",
+        "boneco_alarm_iss",
+        "boneco_alarm_fan",
+        "boneco_days_until_cleaning",
+        "boneco_days_until_filter",
+        "measure_signal_strength"
+      ],
+      "capabilitiesOptions": {
+        "target_humidity": {
+          "min": 0.3,
+          "max": 0.7,
+          "step": 0.05,
+          "decimals": 2,
+          "insights": false
+        },
+        "locked": {
+          "title": {
+            "en": "Child lock",
+            "nl": "Kinderslot"
+          },
+          "insights": false
+        },
+        "measure_signal_strength": {
+          "title": {
+            "en": "Bluetooth signal",
+            "nl": "Bluetooth-signaal"
+          },
+          "units": {
+            "en": "dBm"
+          },
+          "decimals": 0
+        }
+      },
+      "images": {
+        "small": "/drivers/climate/assets/images/small.png",
+        "large": "/drivers/climate/assets/images/large.png",
+        "xlarge": "/drivers/climate/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "pair_boneco"
+        }
+      ],
+      "repair": [
+        {
+          "id": "repair_boneco"
+        }
+      ],
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Connection",
+            "nl": "Verbinding"
+          },
+          "children": [
+            {
+              "id": "stay_connected",
+              "type": "checkbox",
+              "label": {
+                "en": "Stay connected",
+                "nl": "Verbonden blijven"
+              },
+              "hint": {
+                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
+                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
+              },
+              "value": true
+            },
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Poll interval",
+                "nl": "Uitleesinterval"
+              },
+              "hint": {
+                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
+                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
+              },
+              "value": 60,
+              "min": 10,
+              "max": 3600,
+              "units": {
+                "en": "seconds",
+                "nl": "seconden"
+              }
+            },
+            {
+              "id": "debug_logging",
+              "type": "checkbox",
+              "label": {
+                "en": "Log raw Bluetooth data",
+                "nl": "Ruwe Bluetooth-data loggen"
+              },
+              "hint": {
+                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
+                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
+              },
+              "value": false
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "LED brightness",
+            "nl": "Led-helderheid"
+          },
+          "children": [
+            {
+              "id": "min_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Minimum LED brightness",
+                "nl": "Minimale led-helderheid"
+              },
+              "hint": {
+                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
+                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            },
+            {
+              "id": "max_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Maximum LED brightness",
+                "nl": "Maximale led-helderheid"
+              },
+              "hint": {
+                "en": "Highest brightness of the display and LEDs (0-100 %).",
+                "nl": "Hoogste helderheid van display en leds (0-100 %)."
+              },
+              "value": 100,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Device information",
+            "nl": "Apparaatinformatie"
+          },
+          "children": [
+            {
+              "id": "model",
+              "type": "label",
+              "label": {
+                "en": "Model",
+                "nl": "Model"
+              },
+              "value": "-"
+            },
+            {
+              "id": "firmware_version",
+              "type": "label",
+              "label": {
+                "en": "Firmware version (device)",
+                "nl": "Firmwareversie (apparaat)"
+              },
+              "value": "-"
+            },
+            {
+              "id": "hardware_version",
+              "type": "label",
+              "label": {
+                "en": "Hardware version",
+                "nl": "Hardwareversie"
+              },
+              "value": "-"
+            },
+            {
+              "id": "serial_number",
+              "type": "label",
+              "label": {
+                "en": "Serial number",
+                "nl": "Serienummer"
+              },
+              "value": "-"
+            },
+            {
+              "id": "bluetooth_address",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth address",
+                "nl": "Bluetooth-adres"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_model_number",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth model number",
+                "nl": "Bluetooth-modelnummer"
+              },
+              "value": "-"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Diagnostics",
+            "nl": "Diagnose"
+          },
+          "children": [
+            {
+              "id": "last_error",
+              "type": "label",
+              "label": {
+                "en": "Last error",
+                "nl": "Laatste fout"
+              },
+              "hint": {
+                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
+                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
+              },
+              "value": "-"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fan",
+      "name": {
+        "en": "Fan F225 / F235 / X500 (experimental)",
+        "nl": "Ventilator F225 / F235 / X500 (experimenteel)"
+      },
+      "class": "fan",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "ble"
+      ],
+      "capabilities": [
+        "onoff",
+        "boneco_fan_level",
+        "locked",
+        "boneco_alarm_fan",
+        "measure_signal_strength"
+      ],
+      "capabilitiesOptions": {
+        "locked": {
+          "title": {
+            "en": "Child lock",
+            "nl": "Kinderslot"
+          },
+          "insights": false
+        },
+        "measure_signal_strength": {
+          "title": {
+            "en": "Bluetooth signal",
+            "nl": "Bluetooth-signaal"
+          },
+          "units": {
+            "en": "dBm"
+          },
+          "decimals": 0
+        },
+        "boneco_fan_level": {
+          "title": {
+            "en": "Fan speed",
+            "nl": "Ventilatorsnelheid"
+          },
+          "min": 1,
+          "max": 32
+        }
+      },
+      "images": {
+        "small": "/drivers/fan/assets/images/small.png",
+        "large": "/drivers/fan/assets/images/large.png",
+        "xlarge": "/drivers/fan/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "pair_boneco"
+        }
+      ],
+      "repair": [
+        {
+          "id": "repair_boneco"
+        }
+      ],
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Connection",
+            "nl": "Verbinding"
+          },
+          "children": [
+            {
+              "id": "stay_connected",
+              "type": "checkbox",
+              "label": {
+                "en": "Stay connected",
+                "nl": "Verbonden blijven"
+              },
+              "hint": {
+                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
+                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
+              },
+              "value": true
+            },
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Poll interval",
+                "nl": "Uitleesinterval"
+              },
+              "hint": {
+                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
+                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
+              },
+              "value": 60,
+              "min": 10,
+              "max": 3600,
+              "units": {
+                "en": "seconds",
+                "nl": "seconden"
+              }
+            },
+            {
+              "id": "debug_logging",
+              "type": "checkbox",
+              "label": {
+                "en": "Log raw Bluetooth data",
+                "nl": "Ruwe Bluetooth-data loggen"
+              },
+              "hint": {
+                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
+                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
+              },
+              "value": false
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "LED brightness",
+            "nl": "Led-helderheid"
+          },
+          "children": [
+            {
+              "id": "min_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Minimum LED brightness",
+                "nl": "Minimale led-helderheid"
+              },
+              "hint": {
+                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
+                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            },
+            {
+              "id": "max_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Maximum LED brightness",
+                "nl": "Maximale led-helderheid"
+              },
+              "hint": {
+                "en": "Highest brightness of the display and LEDs (0-100 %).",
+                "nl": "Hoogste helderheid van display en leds (0-100 %)."
+              },
+              "value": 100,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Device information",
+            "nl": "Apparaatinformatie"
+          },
+          "children": [
+            {
+              "id": "model",
+              "type": "label",
+              "label": {
+                "en": "Model",
+                "nl": "Model"
+              },
+              "value": "-"
+            },
+            {
+              "id": "firmware_version",
+              "type": "label",
+              "label": {
+                "en": "Firmware version (device)",
+                "nl": "Firmwareversie (apparaat)"
+              },
+              "value": "-"
+            },
+            {
+              "id": "hardware_version",
+              "type": "label",
+              "label": {
+                "en": "Hardware version",
+                "nl": "Hardwareversie"
+              },
+              "value": "-"
+            },
+            {
+              "id": "serial_number",
+              "type": "label",
+              "label": {
+                "en": "Serial number",
+                "nl": "Serienummer"
+              },
+              "value": "-"
+            },
+            {
+              "id": "bluetooth_address",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth address",
+                "nl": "Bluetooth-adres"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_model_number",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth model number",
+                "nl": "Bluetooth-modelnummer"
+              },
+              "value": "-"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Diagnostics",
+            "nl": "Diagnose"
+          },
+          "children": [
+            {
+              "id": "last_error",
+              "type": "label",
+              "label": {
+                "en": "Last error",
+                "nl": "Laatste fout"
+              },
+              "hint": {
+                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
+                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
+              },
+              "value": "-"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "h700",
+      "name": {
+        "en": "H700 hybrid",
+        "nl": "H700 hybride"
+      },
+      "class": "humidifier",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "ble"
+      ],
+      "capabilities": [
+        "onoff",
+        "target_humidity",
+        "boneco_humidity_setpoint",
+        "measure_humidity",
+        "measure_temperature",
+        "boneco_air_quality",
+        "boneco_voc",
+        "boneco_operating_mode",
+        "boneco_mode",
+        "boneco_fan_level",
+        "locked",
+        "boneco_alarm_no_water",
+        "boneco_alarm_filter",
+        "boneco_alarm_change_water",
+        "boneco_alarm_front_cover",
+        "boneco_alarm_cleaning",
+        "boneco_alarm_iss",
+        "boneco_alarm_fan",
+        "boneco_days_until_cleaning",
+        "boneco_days_until_filter",
+        "measure_signal_strength"
+      ],
+      "capabilitiesOptions": {
+        "target_humidity": {
+          "min": 0.3,
+          "max": 0.7,
+          "step": 0.05,
+          "decimals": 2,
+          "insights": false
+        },
+        "locked": {
+          "title": {
+            "en": "Child lock",
+            "nl": "Kinderslot"
+          },
+          "insights": false
+        },
+        "measure_signal_strength": {
+          "title": {
+            "en": "Bluetooth signal",
+            "nl": "Bluetooth-signaal"
+          },
+          "units": {
+            "en": "dBm"
+          },
+          "decimals": 0
+        }
+      },
+      "images": {
+        "small": "/drivers/h700/assets/images/small.png",
+        "large": "/drivers/h700/assets/images/large.png",
+        "xlarge": "/drivers/h700/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "pair_boneco"
+        }
+      ],
+      "repair": [
+        {
+          "id": "repair_boneco"
+        }
+      ],
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Connection",
+            "nl": "Verbinding"
+          },
+          "children": [
+            {
+              "id": "stay_connected",
+              "type": "checkbox",
+              "label": {
+                "en": "Stay connected",
+                "nl": "Verbonden blijven"
+              },
+              "hint": {
+                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
+                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
+              },
+              "value": true
+            },
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Poll interval",
+                "nl": "Uitleesinterval"
+              },
+              "hint": {
+                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
+                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
+              },
+              "value": 60,
+              "min": 10,
+              "max": 3600,
+              "units": {
+                "en": "seconds",
+                "nl": "seconden"
+              }
+            },
+            {
+              "id": "debug_logging",
+              "type": "checkbox",
+              "label": {
+                "en": "Log raw Bluetooth data",
+                "nl": "Ruwe Bluetooth-data loggen"
+              },
+              "hint": {
+                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
+                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
+              },
+              "value": false
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "LED brightness",
+            "nl": "Led-helderheid"
+          },
+          "children": [
+            {
+              "id": "min_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Minimum LED brightness",
+                "nl": "Minimale led-helderheid"
+              },
+              "hint": {
+                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
+                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            },
+            {
+              "id": "max_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Maximum LED brightness",
+                "nl": "Maximale led-helderheid"
+              },
+              "hint": {
+                "en": "Highest brightness of the display and LEDs (0-100 %).",
+                "nl": "Hoogste helderheid van display en leds (0-100 %)."
+              },
+              "value": 100,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Device information",
+            "nl": "Apparaatinformatie"
+          },
+          "children": [
+            {
+              "id": "model",
+              "type": "label",
+              "label": {
+                "en": "Model",
+                "nl": "Model"
+              },
+              "value": "-"
+            },
+            {
+              "id": "firmware_version",
+              "type": "label",
+              "label": {
+                "en": "Firmware version (device)",
+                "nl": "Firmwareversie (apparaat)"
+              },
+              "value": "-"
+            },
+            {
+              "id": "hardware_version",
+              "type": "label",
+              "label": {
+                "en": "Hardware version",
+                "nl": "Hardwareversie"
+              },
+              "value": "-"
+            },
+            {
+              "id": "serial_number",
+              "type": "label",
+              "label": {
+                "en": "Serial number",
+                "nl": "Serienummer"
+              },
+              "value": "-"
+            },
+            {
+              "id": "bluetooth_address",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth address",
+                "nl": "Bluetooth-adres"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_model_number",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth model number",
+                "nl": "Bluetooth-modelnummer"
+              },
+              "value": "-"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Diagnostics",
+            "nl": "Diagnose"
+          },
+          "children": [
+            {
+              "id": "last_error",
+              "type": "label",
+              "label": {
+                "en": "Last error",
+                "nl": "Laatste fout"
+              },
+              "hint": {
+                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
+                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
+              },
+              "value": "-"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "w400",
+      "name": {
+        "en": "W400 air washer",
+        "nl": "W400 luchtwasser"
+      },
+      "class": "humidifier",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "ble"
+      ],
+      "capabilities": [
+        "onoff",
+        "target_humidity",
+        "boneco_humidity_setpoint",
+        "measure_humidity",
+        "measure_temperature",
+        "boneco_mode",
+        "boneco_fan_level",
+        "locked",
+        "boneco_alarm_no_water",
+        "boneco_alarm_cleaning",
+        "boneco_alarm_iss",
+        "boneco_alarm_fan",
+        "boneco_days_until_cleaning",
+        "measure_signal_strength",
+        "measure_power"
+      ],
+      "capabilitiesOptions": {
+        "target_humidity": {
+          "min": 0.3,
+          "max": 0.7,
+          "step": 0.05,
+          "decimals": 2,
+          "insights": false
+        },
+        "locked": {
+          "title": {
+            "en": "Child lock",
+            "nl": "Kinderslot"
+          },
+          "insights": false
+        },
+        "measure_signal_strength": {
+          "title": {
+            "en": "Bluetooth signal",
+            "nl": "Bluetooth-signaal"
+          },
+          "units": {
+            "en": "dBm"
+          },
+          "decimals": 0
+        },
+        "measure_power": {
+          "approximated": true,
+          "uiComponent": null,
+          "insights": true
+        }
+      },
+      "images": {
+        "small": "/drivers/w400/assets/images/small.png",
+        "large": "/drivers/w400/assets/images/large.png",
+        "xlarge": "/drivers/w400/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "pair_boneco"
+        }
+      ],
+      "repair": [
+        {
+          "id": "repair_boneco"
+        }
+      ],
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Connection",
+            "nl": "Verbinding"
+          },
+          "children": [
+            {
+              "id": "stay_connected",
+              "type": "checkbox",
+              "label": {
+                "en": "Stay connected",
+                "nl": "Verbonden blijven"
+              },
+              "hint": {
+                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
+                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
+              },
+              "value": true
+            },
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Poll interval",
+                "nl": "Uitleesinterval"
+              },
+              "hint": {
+                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
+                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
+              },
+              "value": 60,
+              "min": 10,
+              "max": 3600,
+              "units": {
+                "en": "seconds",
+                "nl": "seconden"
+              }
+            },
+            {
+              "id": "debug_logging",
+              "type": "checkbox",
+              "label": {
+                "en": "Log raw Bluetooth data",
+                "nl": "Ruwe Bluetooth-data loggen"
+              },
+              "hint": {
+                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
+                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
+              },
+              "value": false
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "LED brightness",
+            "nl": "Led-helderheid"
+          },
+          "children": [
+            {
+              "id": "min_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Minimum LED brightness",
+                "nl": "Minimale led-helderheid"
+              },
+              "hint": {
+                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
+                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
+              },
+              "value": 0,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            },
+            {
+              "id": "max_led_brightness",
+              "type": "number",
+              "label": {
+                "en": "Maximum LED brightness",
+                "nl": "Maximale led-helderheid"
+              },
+              "hint": {
+                "en": "Highest brightness of the display and LEDs (0-100 %).",
+                "nl": "Hoogste helderheid van display en leds (0-100 %)."
+              },
+              "value": 100,
+              "min": 0,
+              "max": 100,
+              "step": 1,
+              "units": {
+                "en": "%"
+              }
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Device information",
+            "nl": "Apparaatinformatie"
+          },
+          "children": [
+            {
+              "id": "model",
+              "type": "label",
+              "label": {
+                "en": "Model",
+                "nl": "Model"
+              },
+              "value": "-"
+            },
+            {
+              "id": "firmware_version",
+              "type": "label",
+              "label": {
+                "en": "Firmware version (device)",
+                "nl": "Firmwareversie (apparaat)"
+              },
+              "value": "-"
+            },
+            {
+              "id": "hardware_version",
+              "type": "label",
+              "label": {
+                "en": "Hardware version",
+                "nl": "Hardwareversie"
+              },
+              "value": "-"
+            },
+            {
+              "id": "serial_number",
+              "type": "label",
+              "label": {
+                "en": "Serial number",
+                "nl": "Serienummer"
+              },
+              "value": "-"
+            },
+            {
+              "id": "bluetooth_address",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth address",
+                "nl": "Bluetooth-adres"
+              },
+              "value": "-"
+            },
+            {
+              "id": "ble_model_number",
+              "type": "label",
+              "label": {
+                "en": "Bluetooth model number",
+                "nl": "Bluetooth-modelnummer"
+              },
+              "value": "-"
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "label": {
+            "en": "Diagnostics",
+            "nl": "Diagnose"
+          },
+          "children": [
+            {
+              "id": "last_error",
+              "type": "label",
+              "label": {
+                "en": "Last error",
+                "nl": "Laatste fout"
+              },
+              "hint": {
+                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
+                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
+              },
+              "value": "-"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "flow": {
     "triggers": [
       {
@@ -490,1367 +1852,5 @@
         ]
       }
     ]
-  },
-  "drivers": [
-    {
-      "name": {
-        "en": "H300 / H320 / H400 / H500 / H600 hybrid",
-        "nl": "H300 / H320 / H400 / H500 / H600 hybride"
-      },
-      "class": "humidifier",
-      "platforms": [
-        "local"
-      ],
-      "connectivity": [
-        "ble"
-      ],
-      "capabilities": [
-        "onoff",
-        "target_humidity",
-        "boneco_humidity_setpoint",
-        "measure_humidity",
-        "measure_temperature",
-        "boneco_operating_mode",
-        "boneco_mode",
-        "boneco_fan_level",
-        "locked",
-        "boneco_alarm_no_water",
-        "boneco_alarm_filter",
-        "boneco_alarm_cleaning",
-        "boneco_alarm_iss",
-        "boneco_alarm_fan",
-        "boneco_days_until_cleaning",
-        "boneco_days_until_filter",
-        "measure_signal_strength"
-      ],
-      "capabilitiesOptions": {
-        "target_humidity": {
-          "min": 0.3,
-          "max": 0.7,
-          "step": 0.05,
-          "decimals": 2,
-          "insights": false
-        },
-        "locked": {
-          "title": {
-            "en": "Child lock",
-            "nl": "Kinderslot"
-          },
-          "insights": false
-        },
-        "measure_signal_strength": {
-          "title": {
-            "en": "Bluetooth signal",
-            "nl": "Bluetooth-signaal"
-          },
-          "units": {
-            "en": "dBm"
-          },
-          "decimals": 0
-        }
-      },
-      "images": {
-        "small": "/drivers/climate/assets/images/small.png",
-        "large": "/drivers/climate/assets/images/large.png",
-        "xlarge": "/drivers/climate/assets/images/xlarge.png"
-      },
-      "pair": [
-        {
-          "id": "pair_boneco"
-        }
-      ],
-      "repair": [
-        {
-          "id": "repair_boneco"
-        }
-      ],
-      "id": "climate",
-      "settings": [
-        {
-          "type": "group",
-          "label": {
-            "en": "Connection",
-            "nl": "Verbinding"
-          },
-          "children": [
-            {
-              "id": "stay_connected",
-              "type": "checkbox",
-              "label": {
-                "en": "Stay connected",
-                "nl": "Verbonden blijven"
-              },
-              "hint": {
-                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
-                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
-              },
-              "value": true
-            },
-            {
-              "id": "poll_interval",
-              "type": "number",
-              "label": {
-                "en": "Poll interval",
-                "nl": "Uitleesinterval"
-              },
-              "hint": {
-                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
-                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
-              },
-              "value": 60,
-              "min": 10,
-              "max": 3600,
-              "units": {
-                "en": "seconds",
-                "nl": "seconden"
-              }
-            },
-            {
-              "id": "debug_logging",
-              "type": "checkbox",
-              "label": {
-                "en": "Log raw Bluetooth data",
-                "nl": "Ruwe Bluetooth-data loggen"
-              },
-              "hint": {
-                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
-                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
-              },
-              "value": false
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "LED brightness",
-            "nl": "Led-helderheid"
-          },
-          "children": [
-            {
-              "id": "min_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Minimum LED brightness",
-                "nl": "Minimale led-helderheid"
-              },
-              "hint": {
-                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
-                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
-              },
-              "value": 0,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            },
-            {
-              "id": "max_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Maximum LED brightness",
-                "nl": "Maximale led-helderheid"
-              },
-              "hint": {
-                "en": "Highest brightness of the display and LEDs (0-100 %).",
-                "nl": "Hoogste helderheid van display en leds (0-100 %)."
-              },
-              "value": 100,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Device information",
-            "nl": "Apparaatinformatie"
-          },
-          "children": [
-            {
-              "id": "model",
-              "type": "label",
-              "label": {
-                "en": "Model",
-                "nl": "Model"
-              },
-              "value": "-"
-            },
-            {
-              "id": "firmware_version",
-              "type": "label",
-              "label": {
-                "en": "Firmware version (device)",
-                "nl": "Firmwareversie (apparaat)"
-              },
-              "value": "-"
-            },
-            {
-              "id": "hardware_version",
-              "type": "label",
-              "label": {
-                "en": "Hardware version",
-                "nl": "Hardwareversie"
-              },
-              "value": "-"
-            },
-            {
-              "id": "serial_number",
-              "type": "label",
-              "label": {
-                "en": "Serial number",
-                "nl": "Serienummer"
-              },
-              "value": "-"
-            },
-            {
-              "id": "bluetooth_address",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth address",
-                "nl": "Bluetooth-adres"
-              },
-              "value": "-"
-            },
-            {
-              "id": "ble_model_number",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth model number",
-                "nl": "Bluetooth-modelnummer"
-              },
-              "value": "-"
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Diagnostics",
-            "nl": "Diagnose"
-          },
-          "children": [
-            {
-              "id": "last_error",
-              "type": "label",
-              "label": {
-                "en": "Last error",
-                "nl": "Laatste fout"
-              },
-              "hint": {
-                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
-                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
-              },
-              "value": "-"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": {
-        "en": "Fan F225 / F235 / X500 (experimental)",
-        "nl": "Ventilator F225 / F235 / X500 (experimenteel)"
-      },
-      "class": "fan",
-      "platforms": [
-        "local"
-      ],
-      "connectivity": [
-        "ble"
-      ],
-      "capabilities": [
-        "onoff",
-        "boneco_fan_level",
-        "locked",
-        "boneco_alarm_fan",
-        "measure_signal_strength"
-      ],
-      "capabilitiesOptions": {
-        "locked": {
-          "title": {
-            "en": "Child lock",
-            "nl": "Kinderslot"
-          },
-          "insights": false
-        },
-        "measure_signal_strength": {
-          "title": {
-            "en": "Bluetooth signal",
-            "nl": "Bluetooth-signaal"
-          },
-          "units": {
-            "en": "dBm"
-          },
-          "decimals": 0
-        },
-        "boneco_fan_level": {
-          "title": {
-            "en": "Fan speed",
-            "nl": "Ventilatorsnelheid"
-          },
-          "min": 1,
-          "max": 32
-        }
-      },
-      "images": {
-        "small": "/drivers/fan/assets/images/small.png",
-        "large": "/drivers/fan/assets/images/large.png",
-        "xlarge": "/drivers/fan/assets/images/xlarge.png"
-      },
-      "pair": [
-        {
-          "id": "pair_boneco"
-        }
-      ],
-      "repair": [
-        {
-          "id": "repair_boneco"
-        }
-      ],
-      "id": "fan",
-      "settings": [
-        {
-          "type": "group",
-          "label": {
-            "en": "Connection",
-            "nl": "Verbinding"
-          },
-          "children": [
-            {
-              "id": "stay_connected",
-              "type": "checkbox",
-              "label": {
-                "en": "Stay connected",
-                "nl": "Verbonden blijven"
-              },
-              "hint": {
-                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
-                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
-              },
-              "value": true
-            },
-            {
-              "id": "poll_interval",
-              "type": "number",
-              "label": {
-                "en": "Poll interval",
-                "nl": "Uitleesinterval"
-              },
-              "hint": {
-                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
-                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
-              },
-              "value": 60,
-              "min": 10,
-              "max": 3600,
-              "units": {
-                "en": "seconds",
-                "nl": "seconden"
-              }
-            },
-            {
-              "id": "debug_logging",
-              "type": "checkbox",
-              "label": {
-                "en": "Log raw Bluetooth data",
-                "nl": "Ruwe Bluetooth-data loggen"
-              },
-              "hint": {
-                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
-                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
-              },
-              "value": false
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "LED brightness",
-            "nl": "Led-helderheid"
-          },
-          "children": [
-            {
-              "id": "min_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Minimum LED brightness",
-                "nl": "Minimale led-helderheid"
-              },
-              "hint": {
-                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
-                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
-              },
-              "value": 0,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            },
-            {
-              "id": "max_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Maximum LED brightness",
-                "nl": "Maximale led-helderheid"
-              },
-              "hint": {
-                "en": "Highest brightness of the display and LEDs (0-100 %).",
-                "nl": "Hoogste helderheid van display en leds (0-100 %)."
-              },
-              "value": 100,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Device information",
-            "nl": "Apparaatinformatie"
-          },
-          "children": [
-            {
-              "id": "model",
-              "type": "label",
-              "label": {
-                "en": "Model",
-                "nl": "Model"
-              },
-              "value": "-"
-            },
-            {
-              "id": "firmware_version",
-              "type": "label",
-              "label": {
-                "en": "Firmware version (device)",
-                "nl": "Firmwareversie (apparaat)"
-              },
-              "value": "-"
-            },
-            {
-              "id": "hardware_version",
-              "type": "label",
-              "label": {
-                "en": "Hardware version",
-                "nl": "Hardwareversie"
-              },
-              "value": "-"
-            },
-            {
-              "id": "serial_number",
-              "type": "label",
-              "label": {
-                "en": "Serial number",
-                "nl": "Serienummer"
-              },
-              "value": "-"
-            },
-            {
-              "id": "bluetooth_address",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth address",
-                "nl": "Bluetooth-adres"
-              },
-              "value": "-"
-            },
-            {
-              "id": "ble_model_number",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth model number",
-                "nl": "Bluetooth-modelnummer"
-              },
-              "value": "-"
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Diagnostics",
-            "nl": "Diagnose"
-          },
-          "children": [
-            {
-              "id": "last_error",
-              "type": "label",
-              "label": {
-                "en": "Last error",
-                "nl": "Laatste fout"
-              },
-              "hint": {
-                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
-                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
-              },
-              "value": "-"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": {
-        "en": "H700 hybrid",
-        "nl": "H700 hybride"
-      },
-      "class": "humidifier",
-      "platforms": [
-        "local"
-      ],
-      "connectivity": [
-        "ble"
-      ],
-      "capabilities": [
-        "onoff",
-        "target_humidity",
-        "boneco_humidity_setpoint",
-        "measure_humidity",
-        "measure_temperature",
-        "boneco_air_quality",
-        "boneco_voc",
-        "boneco_operating_mode",
-        "boneco_mode",
-        "boneco_fan_level",
-        "locked",
-        "boneco_alarm_no_water",
-        "boneco_alarm_filter",
-        "boneco_alarm_change_water",
-        "boneco_alarm_front_cover",
-        "boneco_alarm_cleaning",
-        "boneco_alarm_iss",
-        "boneco_alarm_fan",
-        "boneco_days_until_cleaning",
-        "boneco_days_until_filter",
-        "measure_signal_strength"
-      ],
-      "capabilitiesOptions": {
-        "target_humidity": {
-          "min": 0.3,
-          "max": 0.7,
-          "step": 0.05,
-          "decimals": 2,
-          "insights": false
-        },
-        "locked": {
-          "title": {
-            "en": "Child lock",
-            "nl": "Kinderslot"
-          },
-          "insights": false
-        },
-        "measure_signal_strength": {
-          "title": {
-            "en": "Bluetooth signal",
-            "nl": "Bluetooth-signaal"
-          },
-          "units": {
-            "en": "dBm"
-          },
-          "decimals": 0
-        }
-      },
-      "images": {
-        "small": "/drivers/h700/assets/images/small.png",
-        "large": "/drivers/h700/assets/images/large.png",
-        "xlarge": "/drivers/h700/assets/images/xlarge.png"
-      },
-      "pair": [
-        {
-          "id": "pair_boneco"
-        }
-      ],
-      "repair": [
-        {
-          "id": "repair_boneco"
-        }
-      ],
-      "id": "h700",
-      "settings": [
-        {
-          "type": "group",
-          "label": {
-            "en": "Connection",
-            "nl": "Verbinding"
-          },
-          "children": [
-            {
-              "id": "stay_connected",
-              "type": "checkbox",
-              "label": {
-                "en": "Stay connected",
-                "nl": "Verbonden blijven"
-              },
-              "hint": {
-                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
-                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
-              },
-              "value": true
-            },
-            {
-              "id": "poll_interval",
-              "type": "number",
-              "label": {
-                "en": "Poll interval",
-                "nl": "Uitleesinterval"
-              },
-              "hint": {
-                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
-                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
-              },
-              "value": 60,
-              "min": 10,
-              "max": 3600,
-              "units": {
-                "en": "seconds",
-                "nl": "seconden"
-              }
-            },
-            {
-              "id": "debug_logging",
-              "type": "checkbox",
-              "label": {
-                "en": "Log raw Bluetooth data",
-                "nl": "Ruwe Bluetooth-data loggen"
-              },
-              "hint": {
-                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
-                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
-              },
-              "value": false
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "LED brightness",
-            "nl": "Led-helderheid"
-          },
-          "children": [
-            {
-              "id": "min_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Minimum LED brightness",
-                "nl": "Minimale led-helderheid"
-              },
-              "hint": {
-                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
-                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
-              },
-              "value": 0,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            },
-            {
-              "id": "max_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Maximum LED brightness",
-                "nl": "Maximale led-helderheid"
-              },
-              "hint": {
-                "en": "Highest brightness of the display and LEDs (0-100 %).",
-                "nl": "Hoogste helderheid van display en leds (0-100 %)."
-              },
-              "value": 100,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Device information",
-            "nl": "Apparaatinformatie"
-          },
-          "children": [
-            {
-              "id": "model",
-              "type": "label",
-              "label": {
-                "en": "Model",
-                "nl": "Model"
-              },
-              "value": "-"
-            },
-            {
-              "id": "firmware_version",
-              "type": "label",
-              "label": {
-                "en": "Firmware version (device)",
-                "nl": "Firmwareversie (apparaat)"
-              },
-              "value": "-"
-            },
-            {
-              "id": "hardware_version",
-              "type": "label",
-              "label": {
-                "en": "Hardware version",
-                "nl": "Hardwareversie"
-              },
-              "value": "-"
-            },
-            {
-              "id": "serial_number",
-              "type": "label",
-              "label": {
-                "en": "Serial number",
-                "nl": "Serienummer"
-              },
-              "value": "-"
-            },
-            {
-              "id": "bluetooth_address",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth address",
-                "nl": "Bluetooth-adres"
-              },
-              "value": "-"
-            },
-            {
-              "id": "ble_model_number",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth model number",
-                "nl": "Bluetooth-modelnummer"
-              },
-              "value": "-"
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Diagnostics",
-            "nl": "Diagnose"
-          },
-          "children": [
-            {
-              "id": "last_error",
-              "type": "label",
-              "label": {
-                "en": "Last error",
-                "nl": "Laatste fout"
-              },
-              "hint": {
-                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
-                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
-              },
-              "value": "-"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": {
-        "en": "W400 air washer",
-        "nl": "W400 luchtwasser"
-      },
-      "class": "humidifier",
-      "platforms": [
-        "local"
-      ],
-      "connectivity": [
-        "ble"
-      ],
-      "capabilities": [
-        "onoff",
-        "target_humidity",
-        "boneco_humidity_setpoint",
-        "measure_humidity",
-        "measure_temperature",
-        "boneco_mode",
-        "boneco_fan_level",
-        "locked",
-        "boneco_alarm_no_water",
-        "boneco_alarm_cleaning",
-        "boneco_alarm_iss",
-        "boneco_alarm_fan",
-        "boneco_days_until_cleaning",
-        "measure_signal_strength",
-        "measure_power"
-      ],
-      "capabilitiesOptions": {
-        "target_humidity": {
-          "min": 0.3,
-          "max": 0.7,
-          "step": 0.05,
-          "decimals": 2,
-          "insights": false
-        },
-        "locked": {
-          "title": {
-            "en": "Child lock",
-            "nl": "Kinderslot"
-          },
-          "insights": false
-        },
-        "measure_signal_strength": {
-          "title": {
-            "en": "Bluetooth signal",
-            "nl": "Bluetooth-signaal"
-          },
-          "units": {
-            "en": "dBm"
-          },
-          "decimals": 0
-        },
-        "measure_power": {
-          "approximated": true,
-          "uiComponent": null,
-          "insights": true
-        }
-      },
-      "images": {
-        "small": "/drivers/w400/assets/images/small.png",
-        "large": "/drivers/w400/assets/images/large.png",
-        "xlarge": "/drivers/w400/assets/images/xlarge.png"
-      },
-      "pair": [
-        {
-          "id": "pair_boneco"
-        }
-      ],
-      "repair": [
-        {
-          "id": "repair_boneco"
-        }
-      ],
-      "id": "w400",
-      "settings": [
-        {
-          "type": "group",
-          "label": {
-            "en": "Connection",
-            "nl": "Verbinding"
-          },
-          "children": [
-            {
-              "id": "stay_connected",
-              "type": "checkbox",
-              "label": {
-                "en": "Stay connected",
-                "nl": "Verbonden blijven"
-              },
-              "hint": {
-                "en": "Keep the Bluetooth connection open all the time: changes are applied almost instantly and polls can be as short as 10 seconds. The device accepts one Bluetooth connection at a time, so the BONECO phone app cannot connect while this is on. On by default, because connecting takes Homey a few seconds and does not always succeed the first time. When off, Homey disconnects 15 seconds after the last action.",
-                "nl": "Houd de Bluetooth-verbinding altijd open: wijzigingen worden vrijwel direct doorgevoerd en uitlezen kan al elke 10 seconden. Het apparaat accepteert één Bluetooth-verbinding tegelijk, dus de BONECO-app kan niet verbinden zolang dit aan staat. Standaard aan, omdat verbinden Homey een paar seconden kost en niet altijd in één keer lukt. Uit: Homey verbreekt de verbinding 15 seconden na de laatste actie."
-              },
-              "value": true
-            },
-            {
-              "id": "poll_interval",
-              "type": "number",
-              "label": {
-                "en": "Poll interval",
-                "nl": "Uitleesinterval"
-              },
-              "hint": {
-                "en": "How often Homey reads the device's status. Without 'Stay connected' the minimum is 30 seconds.",
-                "nl": "Hoe vaak Homey de status van het apparaat uitleest. Zonder 'Verbonden blijven' is het minimum 30 seconden."
-              },
-              "value": 60,
-              "min": 10,
-              "max": 3600,
-              "units": {
-                "en": "seconds",
-                "nl": "seconden"
-              }
-            },
-            {
-              "id": "debug_logging",
-              "type": "checkbox",
-              "label": {
-                "en": "Log raw Bluetooth data",
-                "nl": "Ruwe Bluetooth-data loggen"
-              },
-              "hint": {
-                "en": "Writes the raw state and info bytes on every poll, and every login message to and from the device, to the app log. Useful for troubleshooting.",
-                "nl": "Schrijft bij elke uitlezing de ruwe status- en infobytes, en elk inlogbericht van en naar het apparaat, naar de app-log. Handig bij problemen."
-              },
-              "value": false
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "LED brightness",
-            "nl": "Led-helderheid"
-          },
-          "children": [
-            {
-              "id": "min_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Minimum LED brightness",
-                "nl": "Minimale led-helderheid"
-              },
-              "hint": {
-                "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
-                "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
-              },
-              "value": 0,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            },
-            {
-              "id": "max_led_brightness",
-              "type": "number",
-              "label": {
-                "en": "Maximum LED brightness",
-                "nl": "Maximale led-helderheid"
-              },
-              "hint": {
-                "en": "Highest brightness of the display and LEDs (0-100 %).",
-                "nl": "Hoogste helderheid van display en leds (0-100 %)."
-              },
-              "value": 100,
-              "min": 0,
-              "max": 100,
-              "step": 1,
-              "units": {
-                "en": "%"
-              }
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Device information",
-            "nl": "Apparaatinformatie"
-          },
-          "children": [
-            {
-              "id": "model",
-              "type": "label",
-              "label": {
-                "en": "Model",
-                "nl": "Model"
-              },
-              "value": "-"
-            },
-            {
-              "id": "firmware_version",
-              "type": "label",
-              "label": {
-                "en": "Firmware version (device)",
-                "nl": "Firmwareversie (apparaat)"
-              },
-              "value": "-"
-            },
-            {
-              "id": "hardware_version",
-              "type": "label",
-              "label": {
-                "en": "Hardware version",
-                "nl": "Hardwareversie"
-              },
-              "value": "-"
-            },
-            {
-              "id": "serial_number",
-              "type": "label",
-              "label": {
-                "en": "Serial number",
-                "nl": "Serienummer"
-              },
-              "value": "-"
-            },
-            {
-              "id": "bluetooth_address",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth address",
-                "nl": "Bluetooth-adres"
-              },
-              "value": "-"
-            },
-            {
-              "id": "ble_model_number",
-              "type": "label",
-              "label": {
-                "en": "Bluetooth model number",
-                "nl": "Bluetooth-modelnummer"
-              },
-              "value": "-"
-            }
-          ]
-        },
-        {
-          "type": "group",
-          "label": {
-            "en": "Diagnostics",
-            "nl": "Diagnose"
-          },
-          "children": [
-            {
-              "id": "last_error",
-              "type": "label",
-              "label": {
-                "en": "Last error",
-                "nl": "Laatste fout"
-              },
-              "hint": {
-                "en": "The most recent Bluetooth error with the connection events before it (time in UTC). Copy it when reporting a problem.",
-                "nl": "De laatste Bluetooth-fout met de verbindingsgebeurtenissen ervoor (tijden in UTC). Kopieer dit bij het melden van een probleem."
-              },
-              "value": "-"
-            }
-          ]
-        }
-      ]
-    }
-  ],
-  "capabilities": {
-    "boneco_air_quality": {
-      "type": "number",
-      "title": {
-        "en": "Air quality (1 good – 5 bad)",
-        "nl": "Luchtkwaliteit (1 goed – 5 slecht)"
-      },
-      "min": 1,
-      "max": 5,
-      "decimals": 0,
-      "getable": true,
-      "setable": false,
-      "insights": true,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/humidity.svg"
-    },
-    "boneco_alarm_change_water": {
-      "type": "boolean",
-      "title": {
-        "en": "Change the water",
-        "nl": "Water verversen"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Water change needed",
-        "nl": "Water verversen nodig"
-      },
-      "insightsTitleFalse": {
-        "en": "Water changed",
-        "nl": "Water ververst"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/water.svg"
-    },
-    "boneco_alarm_cleaning": {
-      "type": "boolean",
-      "title": {
-        "en": "Cleaning needed",
-        "nl": "Reinigen nodig"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Cleaning needed",
-        "nl": "Reinigen nodig"
-      },
-      "insightsTitleFalse": {
-        "en": "Cleaning done",
-        "nl": "Gereinigd"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_alarm_fan": {
-      "type": "boolean",
-      "title": {
-        "en": "Fan error",
-        "nl": "Ventilatorfout"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Fan error",
-        "nl": "Ventilatorfout"
-      },
-      "insightsTitleFalse": {
-        "en": "Fan OK",
-        "nl": "Ventilator in orde"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/fan.svg"
-    },
-    "boneco_alarm_filter": {
-      "type": "boolean",
-      "title": {
-        "en": "Replace filter",
-        "nl": "Filter vervangen"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Filter replacement needed",
-        "nl": "Filter vervangen nodig"
-      },
-      "insightsTitleFalse": {
-        "en": "Filter replaced",
-        "nl": "Filter vervangen"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_alarm_front_cover": {
-      "type": "boolean",
-      "title": {
-        "en": "Front cover open",
-        "nl": "Voorkap open"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Front cover open",
-        "nl": "Voorkap open"
-      },
-      "insightsTitleFalse": {
-        "en": "Front cover closed",
-        "nl": "Voorkap dicht"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_alarm_iss": {
-      "type": "boolean",
-      "title": {
-        "en": "Replace Ionic Silver Stick",
-        "nl": "Ionic Silver Stick vervangen"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "ISS replacement needed",
-        "nl": "ISS vervangen nodig"
-      },
-      "insightsTitleFalse": {
-        "en": "ISS replaced",
-        "nl": "ISS vervangen"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_alarm_no_water": {
-      "type": "boolean",
-      "title": {
-        "en": "Water tank empty",
-        "nl": "Watertank leeg"
-      },
-      "insights": true,
-      "insightsTitleTrue": {
-        "en": "Water tank empty",
-        "nl": "Watertank leeg"
-      },
-      "insightsTitleFalse": {
-        "en": "Water tank refilled",
-        "nl": "Watertank bijgevuld"
-      },
-      "getable": true,
-      "setable": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/water.svg"
-    },
-    "boneco_days_until_cleaning": {
-      "type": "number",
-      "title": {
-        "en": "Days until cleaning",
-        "nl": "Dagen tot reinigen"
-      },
-      "units": {
-        "en": "days",
-        "nl": "dagen"
-      },
-      "decimals": 0,
-      "getable": true,
-      "setable": false,
-      "insights": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_days_until_filter": {
-      "type": "number",
-      "title": {
-        "en": "Days until filter replacement",
-        "nl": "Dagen tot filter vervangen"
-      },
-      "units": {
-        "en": "days",
-        "nl": "dagen"
-      },
-      "decimals": 0,
-      "getable": true,
-      "setable": false,
-      "insights": false,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/clean.svg"
-    },
-    "boneco_fan_level": {
-      "type": "number",
-      "title": {
-        "en": "Fan level",
-        "nl": "Ventilatorstand"
-      },
-      "min": 1,
-      "max": 6,
-      "step": 1,
-      "decimals": 0,
-      "getable": true,
-      "setable": true,
-      "insights": true,
-      "uiComponent": "slider",
-      "icon": "/assets/icons/fan.svg"
-    },
-    "boneco_humidity_setpoint": {
-      "type": "number",
-      "title": {
-        "en": "Humidity setpoint",
-        "nl": "Ingestelde luchtvochtigheid"
-      },
-      "units": {
-        "en": "%"
-      },
-      "min": 0,
-      "max": 100,
-      "decimals": 0,
-      "getable": true,
-      "setable": false,
-      "insights": true,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/humidity.svg"
-    },
-    "boneco_mode": {
-      "type": "enum",
-      "title": {
-        "en": "Mode",
-        "nl": "Modus"
-      },
-      "values": [
-        {
-          "id": "normal",
-          "title": {
-            "en": "Normal",
-            "nl": "Normaal"
-          }
-        },
-        {
-          "id": "auto",
-          "title": {
-            "en": "Auto",
-            "nl": "Automatisch"
-          }
-        },
-        {
-          "id": "sleep",
-          "title": {
-            "en": "Sleep",
-            "nl": "Slaap"
-          }
-        },
-        {
-          "id": "baby",
-          "title": {
-            "en": "Baby",
-            "nl": "Baby"
-          }
-        }
-      ],
-      "getable": true,
-      "setable": true,
-      "uiComponent": "picker",
-      "icon": "/assets/icons/mode.svg"
-    },
-    "boneco_operating_mode": {
-      "type": "enum",
-      "title": {
-        "en": "Operating mode",
-        "nl": "Werking"
-      },
-      "values": [
-        {
-          "id": "humidifier",
-          "title": {
-            "en": "Humidify",
-            "nl": "Bevochtigen"
-          }
-        },
-        {
-          "id": "purifier",
-          "title": {
-            "en": "Purify",
-            "nl": "Zuiveren"
-          }
-        },
-        {
-          "id": "hybrid",
-          "title": {
-            "en": "Humidify + purify",
-            "nl": "Bevochtigen + zuiveren"
-          }
-        }
-      ],
-      "getable": true,
-      "setable": true,
-      "uiComponent": "picker",
-      "icon": "/assets/icons/mode.svg"
-    },
-    "boneco_voc": {
-      "type": "number",
-      "title": {
-        "en": "VOC",
-        "nl": "VOC"
-      },
-      "units": {
-        "en": "µg/m³"
-      },
-      "decimals": 0,
-      "getable": true,
-      "setable": false,
-      "insights": true,
-      "uiComponent": "sensor",
-      "icon": "/assets/icons/humidity.svg"
-    }
   }
 }
