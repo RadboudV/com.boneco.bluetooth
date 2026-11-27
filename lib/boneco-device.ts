@@ -12,6 +12,7 @@ import {
   modeStatusFromId, operatingModeFromId,
 } from './protocol';
 import { DeviceFamily, modelForDeviceType, modelNumberForDeviceType } from './models';
+import { KNOWN_KEYS_SETTING } from './known-keys';
 
 /** Capability values the user (or a flow) can change. target_humidity is a fraction (0.30–0.70). */
 export interface RequestedChanges {
@@ -179,6 +180,7 @@ export default class BonecoDevice extends Homey.Device {
       await this.setUnavailable(this.homey.__('errors.no_key'));
       return;
     }
+    this.rememberKeyForReAdding();
     this.schedulePoll(1000);
   }
 
@@ -235,6 +237,18 @@ export default class BonecoDevice extends Homey.Device {
       if (this.stayConnected && !this.stopped) this.schedulePoll(RECONNECT_AFTER_DROP_MS);
     };
     return connection;
+  }
+
+  /**
+   * Keep this device's key in the app settings, so it can be added again without pairing mode after it
+   * was deleted (the device gives the same key at every pairing).
+   */
+  private rememberKeyForReAdding(): void {
+    const keys = (this.homey.settings.get(KNOWN_KEYS_SETTING) ?? {}) as Record<string, string>;
+    const deviceKey = this.getStoreValue('deviceKey');
+    if (typeof deviceKey !== 'string' || keys[this.getData().id] === deviceKey) return;
+    keys[this.getData().id] = deviceKey;
+    this.homey.settings.set(KNOWN_KEYS_SETTING, keys);
   }
 
   /** Called by the driver after a successful repair. */

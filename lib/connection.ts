@@ -81,6 +81,8 @@ export interface ConnectedSession {
 export interface PairingCallbacks {
   /** Called when the W400 waits for the power-button press. */
   onWaitingForButton(): void;
+  /** Called as soon as the device has sent its key, also when the login with it fails afterwards. */
+  onDeviceKey?(deviceKeyHex: string): void;
 }
 
 export interface ConnectionTimings {
@@ -389,6 +391,22 @@ export class BonecoConnection {
     });
   }
 
+  /**
+   * Add a device with a key it gave before, without pairing mode: a normal login, then read name and info.
+   * The W400 hands out the same key at every pairing, so a key from an earlier (even failed) pairing works.
+   */
+  async loginWithKnownKey(deviceKeyHex: string): Promise<{ deviceKeyHex: string; name: string; info: DeviceInfo }> {
+    try {
+      return await this.run(deviceKeyHex, async (session) => ({
+        deviceKeyHex,
+        name: await session.readName(),
+        info: await session.readInfo(),
+      }));
+    } finally {
+      await this.close();
+    }
+  }
+
   /** Disconnect and stop timers (device deleted / app stopping). */
   async dispose(): Promise<void> {
     this.disposed = true;
@@ -662,6 +680,7 @@ export class BonecoConnection {
             await writeAuth(authSession.keyRequestBuffer(), 'Requesting the key');
             break;
           case AuthState.GotDeviceKey:
+            if (pairingCallbacks) pairingCallbacks.onDeviceKey?.(authSession.deviceKeyHex);
             if (authSession.nonceCount > 5) {
               throw new BluetoothStepError(`The ${this.deviceLabel} keeps restarting the login (${describeNonces(authSession)})`);
             }

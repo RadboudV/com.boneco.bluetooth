@@ -9,6 +9,7 @@ import {
   DRIVER_ID_BY_FAMILY, DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
 } from './models';
 import type BonecoDevice from './boneco-device';
+import { KNOWN_KEYS_SETTING } from './known-keys';
 
 /** The parts of a Homey device the driver needs from devices of other drivers. */
 interface AppDeviceLike {
@@ -110,6 +111,20 @@ export default class BonecoDriver extends Homey.Driver {
 
   async onRepair(session: PairSessionLike, device: BonecoDevice): Promise<void> {
     this.registerPairHandlers(session, device);
+  }
+
+  private knownKey(peripheralUuid: string): string | undefined {
+    const keys = (this.homey.settings.get(KNOWN_KEYS_SETTING) ?? {}) as Record<string, string>;
+    return keys[peripheralUuid];
+  }
+
+  private rememberKey(peripheralUuid: string, deviceKeyHex: string): void {
+    if (!/^[0-9a-f]{32}$/i.test(deviceKeyHex)) return;
+    const keys = (this.homey.settings.get(KNOWN_KEYS_SETTING) ?? {}) as Record<string, string>;
+    if (keys[peripheralUuid] === deviceKeyHex) return;
+    keys[peripheralUuid] = deviceKeyHex;
+    this.homey.settings.set(KNOWN_KEYS_SETTING, keys);
+    this.log('Device key remembered for', peripheralUuid);
   }
 
   /** Devices of all BONECO drivers of this app (one Homey may have several of the same model). */
@@ -234,7 +249,9 @@ export default class BonecoDriver extends Homey.Driver {
       connection.deviceLabel = repairDevice?.modelLabel ?? 'BONECO device';
       run.connection = connection;
       try {
-        const result = await this.pairWithRetries(run, connection, sendStatus);
+        const result = await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus)
+          ?? await this.pairWithRetries(run, connection, selected.peripheralUuid, sendStatus);
+        this.rememberKey(selected.peripheralUuid, result.deviceKeyHex);
         this.checkDeviceType(result.info.deviceType);
 
         if (repairDevice) {
@@ -302,9 +319,36 @@ export default class BonecoDriver extends Homey.Driver {
     }
   }
 
+  /**
+   * A device this app received a key from before (an earlier pairing, a deleted device, or a pairing that
+   * got the key but then failed) is added with a normal login: no pairing mode or button press needed.
+   * Returns undefined when there is no known key or the device refuses it; pairing then follows.
+   */
+  private async addWithKnownKey(
+    run: PairingRun,
+    connection: BonecoConnection,
+    peripheralUuid: string,
+    sendStatus: (status: string, detail?: string) => void,
+  ): Promise<{ deviceKeyHex: string; name: string; info: { deviceType: number; softwareVersion: string; hardwareVersion: string; serialNumber: number } } | undefined> {
+    const knownKey = this.knownKey(peripheralUuid);
+    if (!knownKey) return undefined;
+    run.throwIfCancelled();
+    sendStatus('known_key');
+    try {
+      const result = await connection.loginWithKnownKey(knownKey);
+      this.log(`Pairing ${run.number}: added with the key received earlier (no pairing mode needed)`);
+      return result;
+    } catch (error) {
+      if (run.cancelled) throw new PairingCancelledError('Pairing was stopped');
+      this.log(`Pairing ${run.number}: login with the key received earlier failed, pairing instead:`, errorMessage(error));
+      return undefined;
+    }
+  }
+
   private async pairWithRetries(
     run: PairingRun,
     connection: BonecoConnection,
+    peripheralUuid: string,
     sendStatus: (status: string, detail?: string) => void,
   ): Promise<{ deviceKeyHex: string; name: string; info: { deviceType: number; softwareVersion: string; hardwareVersion: string; serialNumber: number } }> {
     let lastError: unknown;
@@ -317,7 +361,23 @@ export default class BonecoDriver extends Homey.Driver {
         await new Promise((resolve) => this.homey.setTimeout(resolve, WAIT_AFTER_PAIRING_FLAG_MS));
         run.throwIfCancelled();
         sendStatus('connecting');
-        return await connection.pair({ onWaitingForButton: () => sendStatus('press_button') });
+        let receivedKey: string | undefined;
+        try {
+          return await connection.pair({
+            onWaitingForButton: () => sendStatus('press_button'),
+            onDeviceKey: (deviceKeyHex) => {
+              receivedKey = deviceKeyHex;
+              this.rememberKey(peripheralUuid, deviceKeyHex);
+            },
+          });
+        } catch (pairError) {
+          // The device sent its key but refused the login that followed (seen 17:13 and 18:04): a normal
+          // login with that key on a fresh connection works without pairing mode.
+          if (!receivedKey || run.cancelled) throw pairError;
+          this.log(`Pairing ${run.number}: login after pairing failed, trying a normal login with the received key`);
+          run.throwIfCancelled();
+          return await connection.loginWithKnownKey(receivedKey);
+        }
       } catch (error) {
         if (run.cancelled) throw new PairingCancelledError('Pairing was stopped');
         if (error instanceof AuthRejectedError) {

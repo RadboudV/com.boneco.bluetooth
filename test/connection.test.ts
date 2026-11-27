@@ -484,6 +484,29 @@ async function main(): Promise<void> {
   await endlessConnection.dispose();
   ok('endless new nonces fail with counts, and the full login exchange is logged and recorded');
 
+  // A device that was paired before is added again with its key: no pairing mode needed.
+  {
+    const knownFake = new FakeW400();
+    const knownKey = knownFake.deviceKey.toString('hex');
+    knownFake.pairingMode = false;
+    const knownConnection = new BonecoConnection(knownFake.manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    const added = await knownConnection.loginWithKnownKey(knownKey);
+    assert.equal(added.deviceKeyHex, knownKey);
+    assert.equal(added.info.deviceType, 2);
+    assert.equal(knownFake.openConnections, 0, 'the connection is closed afterwards');
+    await assert.rejects(knownConnection.loginWithKnownKey('00'.repeat(16)), AuthRejectedError);
+    await knownConnection.dispose();
+
+    // The key is reported as soon as the device sends it during pairing.
+    knownFake.pairingMode = true;
+    let reportedKey = '';
+    const pairingConnection = new BonecoConnection(knownFake.manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    await pairingConnection.pair({ onWaitingForButton: () => { setTimeout(() => knownFake.authAndService.notify(Buffer.from([0xC0, 0x01])), 20); }, onDeviceKey: (keyHex) => { reportedKey = keyHex; } });
+    assert.equal(reportedKey, knownKey);
+    await pairingConnection.dispose();
+    ok('a known key adds the device without pairing mode; pairing reports the key as soon as it arrives');
+  }
+
   // Deleting the device while a connection is being set up must not leave that connection open.
   {
     const deletedFake = new FakeW400();

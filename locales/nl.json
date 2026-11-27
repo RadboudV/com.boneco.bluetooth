@@ -29,6 +29,7 @@
     "retry": "Opnieuw proberen",
     "cancelled": "Koppelen is gestopt: het venster is gesloten of er is opnieuw gestart.",
     "refused_power_cycle": "Het apparaat weigerde het koppelen. Opnieuw de knop ingedrukt houden helpt niet, ook niet als de led nog blauw knippert: haal de stekker 10 seconden uit het apparaat, steek hem terug, houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden, niet 10), laat hem los en tik op Opnieuw proberen.",
-    "status_release_button": "Koppelmodus gezien. Laat de knop los zodra de led blauw knippert en wacht een paar seconden…"
+    "status_release_button": "Koppelmodus gezien. Laat de knop los zodra de led blauw knippert en wacht een paar seconden…",
+    "status_known_key": "Dit apparaat was al eerder gekoppeld; verbinden met de opgeslagen sleutel (geen koppelmodus nodig)…"
   }
 }
