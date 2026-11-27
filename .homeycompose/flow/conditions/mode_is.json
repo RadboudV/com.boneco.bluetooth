@@ -1,0 +1,52 @@
+{
+  "id": "mode_is",
+  "title": {
+    "en": "The mode !{{is|is not}}",
+    "nl": "De modus !{{is|is niet}}"
+  },
+  "titleFormatted": {
+    "en": "The mode !{{is|is not}} [[mode]]",
+    "nl": "De modus !{{is|is niet}} [[mode]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    },
+    {
+      "name": "mode",
+      "type": "dropdown",
+      "values": [
+        {
+          "id": "normal",
+          "label": {
+            "en": "Normal",
+            "nl": "Normaal"
+          }
+        },
+        {
+          "id": "auto",
+          "label": {
+            "en": "Auto",
+            "nl": "Automatisch"
+          }
+        },
+        {
+          "id": "sleep",
+          "label": {
+            "en": "Sleep",
+            "nl": "Slaap"
+          }
+        },
+        {
+          "id": "baby",
+          "label": {
+            "en": "Baby",
+            "nl": "Baby"
+          }
+        }
+      ]
+    }
+  ]
+}

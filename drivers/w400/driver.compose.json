@@ -22,6 +22,7 @@
     "boneco_alarm_no_water",
     "boneco_alarm_cleaning",
     "boneco_alarm_iss",
+    "boneco_alarm_fan",
     "boneco_days_until_cleaning",
     "measure_signal_strength"
   ],
@@ -58,12 +59,12 @@
   },
   "pair": [
     {
-      "id": "pair_w400"
+      "id": "pair_boneco"
     }
   ],
   "repair": [
     {
-      "id": "repair_w400"
+      "id": "repair_boneco"
     }
   ]
 }

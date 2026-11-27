@@ -1,17 +1,18 @@
 {
   "errors": {
-    "no_key": "No pairing key stored. Use Repair to pair the W400 again.",
-    "key_rejected": "The W400 refused the stored pairing key several times in a row. Use Repair to pair it again."
+    "no_key": "No pairing key stored. Use Repair to pair the device again.",
+    "key_rejected": "The device refused the stored pairing key several times in a row. Use Repair to pair it again.",
+    "led_brightness_order": "The minimum LED brightness may not be higher than the maximum."
   },
   "pair": {
-    "intro": "Pair your BONECO W400 (non-SMART edition) over Bluetooth. Keep the W400 close to Homey during pairing.",
-    "step_close_app": "Close the BONECO app on your phone (the W400 accepts only one Bluetooth connection at a time).",
+    "intro": "Pair your BONECO device (non-SMART edition) over Bluetooth. Keep it close to Homey during pairing. Each device in range is listed separately, with its Bluetooth address.",
+    "step_close_app": "Close the BONECO app on your phone (the device accepts only one Bluetooth connection at a time).",
     "step_pairing_mode": "When asked: press and hold the power button for at least 7 seconds, until the LED flashes blue.",
-    "step_select": "Select the W400 below and tap Pair.",
+    "step_select": "Select the device below and tap Pair.",
     "search": "Search again",
     "start": "Pair",
     "searching": "Searching for BONECO devices…",
-    "none_found": "No BONECO device found. Make sure the W400 is switched on and close to Homey, then search again.",
+    "none_found": "No BONECO device of this type found. Make sure it is switched on and close to Homey, then search again. Devices that are already added are not listed.",
     "in_pairing_mode": "in pairing mode",
     "status_waiting_for_pairing_mode": "Now press and hold the power button for at least 7 seconds, until the LED flashes blue.",
     "status_connecting": "Pairing mode detected. Connecting… (do not press any button yet)",
@@ -20,8 +21,8 @@
     "repaired": "Paired again.",
     "failed": "Pairing failed:",
     "step_confirm": "When asked: press the power button once more to confirm.",
-    "status_checking": "Looking for the W400…",
+    "status_checking": "Looking for the device…",
     "status_retrying": "That did not work; trying again…",
-    "status_retry_pairing_mode": "The W400 refused the pairing. Hold the power button again for 7 seconds until the LED flashes blue."
+    "status_retry_pairing_mode": "The device refused the pairing. Hold the power button again for 7 seconds until the LED flashes blue."
   }
 }

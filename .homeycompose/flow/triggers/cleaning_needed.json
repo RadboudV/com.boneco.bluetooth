@@ -1,0 +1,14 @@
+{
+  "id": "cleaning_needed",
+  "title": {
+    "en": "Cleaning became due",
+    "nl": "Reinigen is nodig geworden"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    }
+  ]
+}

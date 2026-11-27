@@ -1,5 +1,5 @@
 /*
- * BONECO Bluetooth protocol (W400, non-SMART edition).
+ * BONECO Bluetooth protocol (W400, H300-H700 and F-series fans, non-SMART editions).
  *
  * Ported from pyboneco by DeKaN (MIT licence):
  * https://github.com/DeKaN/pyboneco
@@ -8,6 +8,7 @@
  */
 
 import crypto from 'crypto';
+import { DeviceFamily } from './models';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -19,11 +20,28 @@ export const BONECO_DATA_MARKER = 66;
 export const MIN_TARGET_HUMIDITY = 30;
 export const MAX_TARGET_HUMIDITY = 70;
 export const MIN_FAN_LEVEL = 1;
+/** Highest fan level of humidifiers and climate devices. */
 export const MAX_FAN_LEVEL = 6;
+/** Highest fan speed of the F-series fans (pyboneco AIR_FAN_DEVICE_FAN_MAX_VALUE). */
+export const MAX_AIR_FAN_LEVEL = 32;
+export const MIN_LED_BRIGHTNESS = 0;
+export const MAX_LED_BRIGHTNESS = 100;
 
-/** Days until the next cleaning / ISS replacement after a reminder reset (same as ha-boneco). */
+/** Days until the next cleaning / ISS / filter replacement after a reminder reset (same as ha-boneco). */
 export const CLEAN_PERIOD_DAYS = 14;
 export const ISS_REPLACE_PERIOD_DAYS = 365;
+export const FILTER_REPLACE_PERIOD_DAYS = 365;
+
+/** Written to a reminder of a device with service counters (H700) to reset it, as pyboneco does. */
+export const RESET_COUNTER_VALUE = 0xFFFFFFFF;
+
+export type ReminderKind = 'cleaning' | 'iss' | 'filter';
+
+export const REMINDER_PERIOD_DAYS: Record<ReminderKind, number> = {
+  cleaning: CLEAN_PERIOD_DAYS,
+  iss: ISS_REPLACE_PERIOD_DAYS,
+  filter: FILTER_REPLACE_PERIOD_DAYS,
+};
 
 export const UUIDS = {
   serviceDeviceState: 'fdce1234-1013-4120-b919-1dbb32a2d132',
@@ -108,6 +126,30 @@ export const MODE_IDS: Record<ModeStatus, string> = {
   [ModeStatus.Baby]: 'baby',
   [ModeStatus.Sleep]: 'sleep',
 };
+
+/** Homey enum ids for the operating mode capability (climate devices). */
+export const OPERATING_MODE_IDS: Record<Exclude<OperationMode, OperationMode.None>, string> = {
+  [OperationMode.Humidifier]: 'humidifier',
+  [OperationMode.Purifier]: 'purifier',
+  [OperationMode.Hybrid]: 'hybrid',
+};
+
+export function operatingModeFromId(operatingModeId: string): OperationMode {
+  const entry = Object.entries(OPERATING_MODE_IDS).find(([, id]) => id === operatingModeId);
+  if (!entry) throw new Error(`Unknown operating mode: ${operatingModeId}`);
+  return Number(entry[0]) as OperationMode;
+}
+
+/**
+ * Whether a mode can be used in an operating mode. Simple climate devices (H300-H600) only offer
+ * Normal (custom) in purifier mode; every other combination is allowed (pyboneco device.py).
+ */
+export function isModeAllowed(family: DeviceFamily, operatingMode: OperationMode, modeStatus: ModeStatus): boolean {
+  if (family === DeviceFamily.SimpleClimate && operatingMode === OperationMode.Purifier) {
+    return modeStatus === ModeStatus.Custom;
+  }
+  return true;
+}
 
 export function modeStatusFromId(modeId: string): ModeStatus {
   const entry = Object.entries(MODE_IDS).find(([, id]) => id === modeId);
@@ -303,11 +345,15 @@ export class AuthSession {
 export const DEVICE_STATE_LENGTH = 20;
 
 /**
- * Device state for humidifier-class devices (W400).
- * Fields that the app does not change are kept as read, so a write sends them back unchanged,
- * except the bits pyboneco always writes as 0 (byte 3 and byte 16 bit 5).
+ * Device state (all families). Fields that the app does not change are kept as read, so a write sends
+ * them back unchanged, except the bits pyboneco always writes as 0 (byte 3 and byte 16 bit 5).
+ *
+ * Differences per family (pyboneco device_state.py):
+ * - AirFan: byte 0 is the fan speed (0-127, max 32); there is no operating mode, mode or target humidity.
+ * - TopClimate (H700): bytes 4-15 are operating-time counters in minutes instead of due dates.
  */
 export class DeviceState {
+  readonly family: DeviceFamily;
   operatingMode: OperationMode;
   modeStatus: ModeStatus;
   fanLevel: number;
@@ -322,10 +368,13 @@ export class DeviceState {
   changeIssNeeded: boolean;
   cleaningNeeded: boolean;
   changeWaterNeeded: boolean;
-  /** Unix timestamps (seconds) of the next due date; 0 = not set. */
-  reminderFilterTimestamp: number;
-  reminderIssTimestamp: number;
-  reminderCleanTimestamp: number;
+  /**
+   * Reminders, as raw 32-bit values: for most families the Unix timestamp (seconds) of the next due
+   * date (0 = not set); for TopClimate the minutes of operation since the last reset.
+   */
+  reminderFilterValue: number;
+  reminderIssValue: number;
+  reminderCleanValue: number;
   onOffTimerHours: number;
   cleanModeSupport: boolean;
   onOffTimerStatus: TimerStatus;
@@ -333,15 +382,23 @@ export class DeviceState {
   minLedBrightness: number;
   maxLedBrightness: number;
 
-  constructor(data: Buffer) {
+  constructor(data: Buffer, family: DeviceFamily = DeviceFamily.Humidifier) {
     if (data.length < DEVICE_STATE_LENGTH) {
       throw new Error(`Device state must be ${DEVICE_STATE_LENGTH} bytes, got ${data.length}`);
     }
+    this.family = family;
     const fanByte = data[0];
-    this.operatingMode = (fanByte & 0x3) as OperationMode;
-    this.modeStatus = ((fanByte >> 2) & 0x3) as ModeStatus;
-    this.fanLevel = (fanByte >> 4) & 0x7;
-    this.fanMode = (fanByte >> 7) & 0x1;
+    if (family === DeviceFamily.AirFan) {
+      this.operatingMode = OperationMode.None;
+      this.modeStatus = ModeStatus.Custom;
+      this.fanLevel = fanByte & 0x7F;
+      this.fanMode = (fanByte >> 7) & 0x1;
+    } else {
+      this.operatingMode = (fanByte & 0x3) as OperationMode;
+      this.modeStatus = ((fanByte >> 2) & 0x3) as ModeStatus;
+      this.fanLevel = (fanByte >> 4) & 0x7;
+      this.fanMode = (fanByte >> 7) & 0x1;
+    }
 
     const flagsByte = data[1];
     this.timer = flagsByte & 1;
@@ -350,6 +407,7 @@ export class DeviceState {
     this.enabled = ((flagsByte >> 3) & 1) === 1;
     this.unusedFlags = (flagsByte >> 4) & 0xF;
 
+    // Fans have no target humidity; the byte is kept as read so a write returns it unchanged.
     this.targetHumidity = data[2];
 
     const reminderByte = data[3];
@@ -358,9 +416,9 @@ export class DeviceState {
     this.cleaningNeeded = ((reminderByte >> 6) & 1) === 1;
     this.changeWaterNeeded = ((reminderByte >> 7) & 1) === 1;
 
-    this.reminderFilterTimestamp = data.readUInt32LE(4);
-    this.reminderIssTimestamp = data.readUInt32LE(8);
-    this.reminderCleanTimestamp = data.readUInt32LE(12);
+    this.reminderFilterValue = data.readUInt32LE(4);
+    this.reminderIssValue = data.readUInt32LE(8);
+    this.reminderCleanValue = data.readUInt32LE(12);
 
     const timerByte = data[16];
     this.onOffTimerHours = timerByte & 31;
@@ -371,13 +429,27 @@ export class DeviceState {
     this.maxLedBrightness = data[19];
   }
 
+  get isAirFan(): boolean {
+    return this.family === DeviceFamily.AirFan;
+  }
+
+  /** H700: reminders are operating-time counters, not due dates. */
+  get usesServiceCounters(): boolean {
+    return this.family === DeviceFamily.TopClimate;
+  }
+
+  get maxFanLevel(): number {
+    return this.isAirFan ? MAX_AIR_FAN_LEVEL : MAX_FAN_LEVEL;
+  }
+
   clone(): DeviceState {
-    const copy = new DeviceState(Buffer.alloc(DEVICE_STATE_LENGTH));
+    const copy = new DeviceState(Buffer.alloc(DEVICE_STATE_LENGTH), this.family);
     Object.assign(copy, this);
     return copy;
   }
 
   setTargetHumidity(percent: number): void {
+    if (this.isAirFan) throw new Error('This fan has no target humidity');
     const rounded = Math.round(percent);
     if (rounded < MIN_TARGET_HUMIDITY || rounded > MAX_TARGET_HUMIDITY) {
       throw new Error(`Target humidity must be between ${MIN_TARGET_HUMIDITY} and ${MAX_TARGET_HUMIDITY} %`);
@@ -388,20 +460,74 @@ export class DeviceState {
   /** Like pyboneco: setting a fan level switches the mode to custom ("normal"). */
   setFanLevel(level: number): void {
     const rounded = Math.round(level);
-    this.fanLevel = Math.max(MIN_FAN_LEVEL, Math.min(rounded, MAX_FAN_LEVEL));
+    this.fanLevel = Math.max(MIN_FAN_LEVEL, Math.min(rounded, this.maxFanLevel));
     this.modeStatus = ModeStatus.Custom;
   }
 
-  /** Reset a reminder: next due date = now + period. */
+  /** Change the mode; refused when the current operating mode does not offer it. */
+  setModeStatus(modeStatus: ModeStatus): void {
+    if (this.isAirFan) throw new Error('This fan has no modes');
+    if (!isModeAllowed(this.family, this.operatingMode, modeStatus)) {
+      throw new Error('This mode is not available in purifier mode; only Normal is');
+    }
+    this.modeStatus = modeStatus;
+  }
+
+  /** Change the operating mode (climate devices); switches to Normal when the mode is not offered there. */
+  setOperatingMode(operatingMode: OperationMode): void {
+    if (this.family !== DeviceFamily.SimpleClimate && this.family !== DeviceFamily.TopClimate) {
+      throw new Error('This device has only one operating mode');
+    }
+    if (operatingMode === OperationMode.None) throw new Error('Unknown operating mode');
+    this.operatingMode = operatingMode;
+    if (!isModeAllowed(this.family, operatingMode, this.modeStatus)) this.modeStatus = ModeStatus.Custom;
+  }
+
+  /** LED brightness limits, 0-100 %; the minimum may not exceed the maximum. */
+  setLedBrightness(minimum: number, maximum: number): void {
+    const clamp = (value: number) => Math.max(MIN_LED_BRIGHTNESS, Math.min(Math.round(value), MAX_LED_BRIGHTNESS));
+    const clampedMinimum = clamp(minimum);
+    const clampedMaximum = clamp(maximum);
+    if (clampedMinimum > clampedMaximum) throw new Error('The minimum LED brightness may not be higher than the maximum');
+    this.minLedBrightness = clampedMinimum;
+    this.maxLedBrightness = clampedMaximum;
+  }
+
+  /**
+   * Reset a reminder. Due-date devices: next due date = now + period (ha-boneco).
+   * Counter devices (H700): the counter is written as FF FF FF FF, as pyboneco/ha-boneco do.
+   */
+  resetReminder(reminder: ReminderKind, now = new Date()): void {
+    const newValue = this.usesServiceCounters
+      ? RESET_COUNTER_VALUE
+      : Math.floor(now.getTime() / 1000) + REMINDER_PERIOD_DAYS[reminder] * 86400;
+    if (reminder === 'cleaning') this.reminderCleanValue = newValue;
+    else if (reminder === 'iss') this.reminderIssValue = newValue;
+    else this.reminderFilterValue = newValue;
+  }
+
   resetCleanReminder(now = new Date()): void {
-    this.reminderCleanTimestamp = Math.floor(now.getTime() / 1000) + CLEAN_PERIOD_DAYS * 86400;
+    this.resetReminder('cleaning', now);
   }
 
   resetIssReminder(now = new Date()): void {
-    this.reminderIssTimestamp = Math.floor(now.getTime() / 1000) + ISS_REPLACE_PERIOD_DAYS * 86400;
+    this.resetReminder('iss', now);
   }
 
-  /** Whole days until a reminder is due (negative when overdue), or null when not set. */
+  /** Whole days until a reminder is due (negative when overdue), or null when not known. */
+  daysUntilReminder(reminder: ReminderKind, now = new Date()): number | null {
+    const rawValue = reminder === 'cleaning' ? this.reminderCleanValue
+      : reminder === 'iss' ? this.reminderIssValue
+        : this.reminderFilterValue;
+    if (this.usesServiceCounters) {
+      // pyboneco: due date = now + period - minutes of operation.
+      if (rawValue === RESET_COUNTER_VALUE) return REMINDER_PERIOD_DAYS[reminder];
+      return Math.floor(REMINDER_PERIOD_DAYS[reminder] - rawValue / 1440);
+    }
+    return DeviceState.daysUntil(rawValue, now);
+  }
+
+  /** Whole days until a due-date timestamp (negative when overdue), or null when not set. */
   static daysUntil(timestamp: number, now = new Date()): number | null {
     if (!timestamp) return null;
     return Math.floor((timestamp * 1000 - now.getTime()) / 86400000);
@@ -409,10 +535,12 @@ export class DeviceState {
 
   toBuffer(): Buffer {
     const buffer = Buffer.alloc(DEVICE_STATE_LENGTH);
-    buffer[0] = ((this.fanMode & 1) << 7)
-      | ((this.fanLevel & 7) << 4)
-      | ((this.modeStatus & 3) << 2)
-      | (this.operatingMode & 3);
+    buffer[0] = this.isAirFan
+      ? ((this.fanMode & 1) << 7) | (this.fanLevel & 0x7F)
+      : ((this.fanMode & 1) << 7)
+        | ((this.fanLevel & 7) << 4)
+        | ((this.modeStatus & 3) << 2)
+        | (this.operatingMode & 3);
     buffer[1] = ((this.unusedFlags & 0xF) << 4)
       | ((this.enabled ? 1 : 0) << 3)
       | ((this.locked ? 1 : 0) << 2)
@@ -420,9 +548,9 @@ export class DeviceState {
       | (this.timer & 1);
     buffer[2] = this.targetHumidity;
     buffer[3] = 0;
-    buffer.writeUInt32LE(this.reminderFilterTimestamp >>> 0, 4);
-    buffer.writeUInt32LE(this.reminderIssTimestamp >>> 0, 8);
-    buffer.writeUInt32LE(this.reminderCleanTimestamp >>> 0, 12);
+    buffer.writeUInt32LE(this.reminderFilterValue >>> 0, 4);
+    buffer.writeUInt32LE(this.reminderIssValue >>> 0, 8);
+    buffer.writeUInt32LE(this.reminderCleanValue >>> 0, 12);
     buffer[16] = ((this.onOffTimerStatus & 3) << 6) | (this.onOffTimerHours & 31);
     buffer[17] = this.onOffTimerMinutes;
     buffer[18] = this.minLedBrightness;
@@ -440,16 +568,36 @@ export interface DeviceInfo {
   noWater: boolean;
   noFilter: boolean;
   frontCoverError: boolean;
+  fanError: boolean;
   humPackError: boolean;
   fdsConfigError: boolean;
   fdsLogError: boolean;
   fdsStateError: boolean;
   temperature: number | null;
   humidity: number | null;
+  /** Air quality level 1 (good) to 5 (bad) from the particle sensor (H700 only), else null. */
+  particleLevel: number | null;
+  /** VOC value as reported by the device (H700 only; 65535 = none), else null. */
+  voc: number | null;
   serialNumber: number;
   factoryNumber: number;
   softwareVersion: string;
   hardwareVersion: string;
+}
+
+/** Particle sensor thresholds of pyboneco (_calculate_particle_value). */
+const PARTICLE_THRESHOLDS = [0, 120, 324, 672, 1200, 1944, 3840];
+
+/**
+ * pyboneco: raw value -> bisect_left index in the thresholds -> level 1-5
+ * (index 1-2 = 1, 3-4 = 2, 5 = 3, 6 = 4, 7 = 5). 65535 and index 0 mean no value.
+ */
+export function particleLevelFromRaw(rawValue: number): number | null {
+  if (rawValue === 65535) return null;
+  let index = PARTICLE_THRESHOLDS.findIndex((threshold) => threshold >= rawValue);
+  if (index < 0) index = PARTICLE_THRESHOLDS.length;
+  const levelByIndex: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 5 };
+  return levelByIndex[index] ?? null;
 }
 
 export function parseDeviceInfo(data: Buffer): DeviceInfo {
@@ -464,9 +612,12 @@ export function parseDeviceInfo(data: Buffer): DeviceInfo {
     noWater: ((flags >> 3) & 1) === 1,
     noFilter: ((flags >> 4) & 1) === 1,
     frontCoverError: ((flags >> 5) & 1) === 1,
+    fanError: ((flags >> 6) & 1) === 1,
     humPackError: ((flags >> 7) & 1) === 1,
     temperature: data[2] === 255 ? null : data[2],
     humidity: data[3] === 255 ? null : data[3],
+    particleLevel: particleLevelFromRaw(data.readUInt16LE(4)),
+    voc: data.readUInt16LE(6) === 65535 ? null : data.readUInt16LE(6),
     serialNumber: readUnsignedLittleEndian(data, 8, 6),
     factoryNumber: data.readUInt16LE(14),
     softwareVersion: buildSoftwareVersion(data[17], data[16]),

@@ -96,7 +96,7 @@ export class GattAccess {
 
   private require(uuid: string): BleCharacteristicLike {
     const characteristic = this.characteristics.get(uuid);
-    if (!characteristic) throw new Error(`Characteristic ${uuid} not found; is this a W400 (non-SMART)?`);
+    if (!characteristic) throw new Error(`Characteristic ${uuid} not found; is this a supported BONECO device (non-SMART)?`);
     return characteristic;
   }
 

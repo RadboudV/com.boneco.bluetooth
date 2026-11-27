@@ -1,16 +1,16 @@
 {
   "id": "nl.boneco.test",
-  "version": "1.0.18",
+  "version": "1.1.0",
   "compatibility": ">=12.2.0",
   "sdk": 3,
   "platforms": ["local"],
   "name": {
-    "en": "BONECO W400",
-    "nl": "BONECO W400"
+    "en": "BONECO Bluetooth",
+    "nl": "BONECO Bluetooth"
   },
   "description": {
-    "en": "Control the BONECO W400 air washer over Bluetooth",
-    "nl": "Bedien de BONECO W400 luchtwasser via Bluetooth"
+    "en": "Control BONECO W400, H300-H700 and fans over Bluetooth",
+    "nl": "Bedien BONECO W400, H300-H700 en ventilatoren via Bluetooth"
   },
   "category": ["climate"],
   "permissions": ["homey:wireless:ble"],

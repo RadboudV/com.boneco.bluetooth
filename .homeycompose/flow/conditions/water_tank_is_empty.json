@@ -1,0 +1,14 @@
+{
+  "id": "water_tank_is_empty",
+  "title": {
+    "en": "The water tank !{{is|is not}} empty",
+    "nl": "De watertank !{{is|is niet}} leeg"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    }
+  ]
+}

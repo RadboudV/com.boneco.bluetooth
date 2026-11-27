@@ -1,0 +1,32 @@
+{
+  "id": "set_fan_level",
+  "title": {
+    "en": "Set fan level",
+    "nl": "Ventilatorstand instellen"
+  },
+  "titleFormatted": {
+    "en": "Set fan level to [[level]]",
+    "nl": "Ventilatorstand instellen op [[level]]"
+  },
+  "hint": {
+    "en": "Switches the mode to Normal, as the device does itself.",
+    "nl": "Zet de modus op Normaal, net als het apparaat zelf doet."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    },
+    {
+      "name": "level",
+      "type": "number",
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "placeholder": {
+        "en": "3"
+      }
+    }
+  ]
+}

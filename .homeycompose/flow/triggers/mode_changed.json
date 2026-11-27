@@ -1,0 +1,25 @@
+{
+  "id": "mode_changed",
+  "title": {
+    "en": "The mode changed",
+    "nl": "De modus is veranderd"
+  },
+  "tokens": [
+    {
+      "name": "mode",
+      "type": "string",
+      "title": {
+        "en": "Mode",
+        "nl": "Modus"
+      },
+      "example": "auto"
+    }
+  ],
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    }
+  ]
+}

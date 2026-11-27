@@ -1,0 +1,56 @@
+{
+  "id": "set_mode",
+  "title": {
+    "en": "Set mode",
+    "nl": "Modus instellen"
+  },
+  "titleFormatted": {
+    "en": "Set mode to [[mode]]",
+    "nl": "Modus instellen op [[mode]]"
+  },
+  "hint": {
+    "en": "In purifier mode the H300-H600 only offer Normal.",
+    "nl": "In de stand Zuiveren kennen de H300-H600 alleen Normaal."
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    },
+    {
+      "name": "mode",
+      "type": "dropdown",
+      "values": [
+        {
+          "id": "normal",
+          "label": {
+            "en": "Normal",
+            "nl": "Normaal"
+          }
+        },
+        {
+          "id": "auto",
+          "label": {
+            "en": "Auto",
+            "nl": "Automatisch"
+          }
+        },
+        {
+          "id": "sleep",
+          "label": {
+            "en": "Sleep",
+            "nl": "Slaap"
+          }
+        },
+        {
+          "id": "baby",
+          "label": {
+            "en": "Baby",
+            "nl": "Baby"
+          }
+        }
+      ]
+    }
+  ]
+}

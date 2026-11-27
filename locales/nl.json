@@ -1,17 +1,18 @@
 {
   "errors": {
-    "no_key": "Geen koppelsleutel opgeslagen. Gebruik Repareren om de W400 opnieuw te koppelen.",
-    "key_rejected": "De W400 weigerde de opgeslagen koppelsleutel meerdere keren achter elkaar. Gebruik Repareren om opnieuw te koppelen."
+    "no_key": "Geen koppelsleutel opgeslagen. Gebruik Repareren om het apparaat opnieuw te koppelen.",
+    "key_rejected": "Het apparaat weigerde de opgeslagen koppelsleutel meerdere keren achter elkaar. Gebruik Repareren om opnieuw te koppelen.",
+    "led_brightness_order": "De minimale led-helderheid mag niet hoger zijn dan de maximale."
   },
   "pair": {
-    "intro": "Koppel je BONECO W400 (niet-SMART uitvoering) via Bluetooth. Zet de W400 tijdens het koppelen dicht bij Homey.",
-    "step_close_app": "Sluit de BONECO-app op je telefoon (de W400 accepteert maar één Bluetooth-verbinding tegelijk).",
+    "intro": "Koppel je BONECO-apparaat (niet-SMART uitvoering) via Bluetooth. Zet het tijdens het koppelen dicht bij Homey. Elk apparaat binnen bereik staat apart in de lijst, met zijn Bluetooth-adres.",
+    "step_close_app": "Sluit de BONECO-app op je telefoon (het apparaat accepteert maar één Bluetooth-verbinding tegelijk).",
     "step_pairing_mode": "Als daarom gevraagd wordt: houd de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert.",
-    "step_select": "Kies hieronder de W400 en tik op Koppelen.",
+    "step_select": "Kies hieronder het apparaat en tik op Koppelen.",
     "search": "Opnieuw zoeken",
     "start": "Koppelen",
     "searching": "Zoeken naar BONECO-apparaten…",
-    "none_found": "Geen BONECO-apparaat gevonden. Controleer of de W400 aan staat en dicht bij Homey staat, en zoek opnieuw.",
+    "none_found": "Geen BONECO-apparaat van dit type gevonden. Controleer of het aan staat en dicht bij Homey staat, en zoek opnieuw. Apparaten die al zijn toegevoegd, staan niet in de lijst.",
     "in_pairing_mode": "in koppelmodus",
     "status_waiting_for_pairing_mode": "Houd nu de aan/uit-knop minstens 7 seconden ingedrukt, tot de led blauw knippert.",
     "status_connecting": "Koppelmodus gevonden. Verbinden… (nog niet op een knop drukken)",
@@ -20,8 +21,8 @@
     "repaired": "Opnieuw gekoppeld.",
     "failed": "Koppelen mislukt:",
     "step_confirm": "Als daarom gevraagd wordt: druk nog één keer op de aan/uit-knop om te bevestigen.",
-    "status_checking": "W400 zoeken…",
+    "status_checking": "Apparaat zoeken…",
     "status_retrying": "Dat lukte niet; opnieuw proberen…",
-    "status_retry_pairing_mode": "De W400 weigerde het koppelen. Houd de aan/uit-knop opnieuw 7 seconden ingedrukt tot de led blauw knippert."
+    "status_retry_pairing_mode": "Het apparaat weigerde het koppelen. Houd de aan/uit-knop opnieuw 7 seconden ingedrukt tot de led blauw knippert."
   }
 }

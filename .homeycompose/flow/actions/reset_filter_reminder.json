@@ -1,0 +1,14 @@
+{
+  "id": "reset_filter_reminder",
+  "title": {
+    "en": "Reset the filter reminder (1 year)",
+    "nl": "Filterherinnering resetten (1 jaar)"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=climate|h700"
+    }
+  ]
+}

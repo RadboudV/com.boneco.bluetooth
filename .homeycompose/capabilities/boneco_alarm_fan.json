@@ -1,0 +1,20 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Fan error",
+    "nl": "Ventilatorfout"
+  },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Fan error",
+    "nl": "Ventilatorfout"
+  },
+  "insightsTitleFalse": {
+    "en": "Fan OK",
+    "nl": "Ventilator in orde"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/icons/fan.svg"
+}

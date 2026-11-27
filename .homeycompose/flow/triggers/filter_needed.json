@@ -1,0 +1,14 @@
+{
+  "id": "filter_needed",
+  "title": {
+    "en": "Filter replacement became due",
+    "nl": "Filter vervangen is nodig geworden"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=climate|h700"
+    }
+  ]
+}

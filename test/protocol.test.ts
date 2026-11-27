@@ -9,7 +9,11 @@ import crypto from 'crypto';
 import {
   AuthSession, AuthState, DeviceState, ModeStatus, OperationMode, TimerStatus,
   parseAdvertisement, parseDeviceInfo, buildSoftwareVersion, normalizeUuid, modeStatusFromId, MODE_IDS,
+  particleLevelFromRaw, operatingModeFromId, RESET_COUNTER_VALUE,
 } from '../lib/protocol';
+import {
+  DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
+} from '../lib/models';
 
 let testCount = 0;
 function test(name: string, body: () => void): void {
@@ -144,7 +148,7 @@ test('device state parse', () => {
   assert.equal(state.cleaningNeeded, true);
   assert.equal(state.changeIssNeeded, true);
   assert.equal(state.changeWaterNeeded, false);
-  assert.equal(state.reminderCleanTimestamp, 1800000200);
+  assert.equal(state.reminderCleanValue, 1800000200);
   assert.equal(state.onOffTimerStatus, TimerStatus.ActiveOn);
   assert.equal(state.onOffTimerHours, 7);
   assert.equal(state.cleanModeSupport, true);
@@ -180,8 +184,8 @@ test('device state changes', () => {
 
   const now = new Date('2026-01-01T00:00:00Z');
   changed.resetCleanReminder(now);
-  assert.equal(changed.reminderCleanTimestamp, Math.floor(now.getTime() / 1000) + 14 * 86400);
-  assert.equal(DeviceState.daysUntil(changed.reminderCleanTimestamp, now), 14);
+  assert.equal(changed.reminderCleanValue, Math.floor(now.getTime() / 1000) + 14 * 86400);
+  assert.equal(DeviceState.daysUntil(changed.reminderCleanValue, now), 14);
   assert.equal(DeviceState.daysUntil(0, now), null);
 });
 
@@ -223,6 +227,126 @@ test('device info parse', () => {
   assert.equal(unknown.temperature, null);
   assert.equal(unknown.humidity, null);
   assert.equal(unknown.hardwareVersion, '1.0');
+});
+
+
+// ---------------------------------------------------------------------------
+// Other families (H300-H700, fans) and LED brightness
+// ---------------------------------------------------------------------------
+
+function stateBytes(overrides: Record<number, number> = {}): Buffer {
+  const bytes = Buffer.alloc(20);
+  for (const [offset, value] of Object.entries(overrides)) bytes[Number(offset)] = value;
+  return bytes;
+}
+
+test('models: device types and advertised names map to the right family', () => {
+  assert.equal(modelForDeviceType(2)?.family, DeviceFamily.Humidifier);
+  assert.equal(modelForDeviceType(3)?.productId, 'H400');
+  assert.equal(modelNumberForDeviceType(3), 'H400/H500');
+  assert.equal(modelNumberForDeviceType(14), 'H700');
+  assert.equal(modelForDeviceType(15)?.family, DeviceFamily.SimpleClimate);
+  assert.equal(modelForDeviceType(13)?.family, DeviceFamily.TopClimate);
+  assert.equal(modelForDeviceType(12)?.family, DeviceFamily.AirFan);
+  assert.equal(modelForDeviceType(10), undefined);
+  assert.equal(modelForLocalName('H700 US')?.deviceType, 14);
+  assert.equal(modelForLocalName('w400')?.family, DeviceFamily.Humidifier);
+  assert.equal(modelForLocalName('F2X5')?.productId, 'F225');
+  assert.equal(modelForLocalName('H320 something')?.productId, 'H320');
+  assert.equal(modelForLocalName(''), undefined);
+  assert.equal(modelForLocalName('Unknown'), undefined);
+});
+
+test('air fan: byte 0 is the speed (up to 32), round trip unchanged', () => {
+  // speed 25, target humidity byte 0x37 kept as read, on
+  const raw = stateBytes({ 0: 25, 1: 0x08, 2: 0x37, 18: 10, 19: 90 });
+  const state = new DeviceState(raw, DeviceFamily.AirFan);
+  assert.equal(state.fanLevel, 25);
+  assert.equal(state.operatingMode, OperationMode.None);
+  assert.equal(state.enabled, true);
+  assert.equal(state.maxFanLevel, 32);
+  assert.deepEqual(state.toBuffer(), raw);
+  state.setFanLevel(40);
+  assert.equal(state.fanLevel, 32);
+  assert.equal(state.toBuffer()[0], 32);
+  assert.throws(() => state.setTargetHumidity(50));
+});
+
+test('simple climate: operating mode and purifier allows Normal only', () => {
+  // hybrid (3), auto (1 << 2), fan level 2 (2 << 4)
+  const state = new DeviceState(stateBytes({ 0: 3 | (1 << 2) | (2 << 4), 2: 50 }), DeviceFamily.SimpleClimate);
+  assert.equal(state.operatingMode, OperationMode.Hybrid);
+  assert.equal(state.modeStatus, ModeStatus.Auto);
+  state.setOperatingMode(operatingModeFromId('purifier'));
+  assert.equal(state.operatingMode, OperationMode.Purifier);
+  assert.equal(state.modeStatus, ModeStatus.Custom, 'auto is not offered in purifier mode');
+  assert.throws(() => state.setModeStatus(ModeStatus.Sleep));
+  assert.equal(state.toBuffer()[0], 2 | (0 << 2) | (2 << 4));
+
+  const w400 = new DeviceState(stateBytes({ 0: 1 }), DeviceFamily.Humidifier);
+  assert.throws(() => w400.setOperatingMode(OperationMode.Hybrid));
+});
+
+test('top climate (H700): purifier keeps all modes; reminders are counters', () => {
+  const raw = stateBytes({ 0: 2 | (3 << 2) });
+  raw.writeUInt32LE(1440 * 100, 4); // filter: 100 days of operation
+  raw.writeUInt32LE(0, 8);
+  raw.writeUInt32LE(1440 * 15, 12); // cleaning: 15 days, overdue by 1
+  const state = new DeviceState(raw, DeviceFamily.TopClimate);
+  assert.equal(state.modeStatus, ModeStatus.Sleep);
+  state.setModeStatus(ModeStatus.Baby);
+  assert.equal(state.modeStatus, ModeStatus.Baby);
+  assert.equal(state.daysUntilReminder('filter'), 265);
+  assert.equal(state.daysUntilReminder('iss'), 365);
+  assert.equal(state.daysUntilReminder('cleaning'), -1);
+  assert.deepEqual(state.toBuffer().subarray(4, 16), raw.subarray(4, 16), 'counters are written back unchanged');
+  state.resetReminder('filter');
+  assert.equal(state.toBuffer().readUInt32LE(4), RESET_COUNTER_VALUE);
+  assert.equal(state.toBuffer().readUInt32LE(12), 1440 * 15);
+});
+
+test('filter reminder reset on due-date devices', () => {
+  const now = new Date('2026-11-27T10:00:00Z');
+  const state = new DeviceState(stateBytes(), DeviceFamily.SimpleClimate);
+  assert.equal(state.daysUntilReminder('filter', now), null);
+  state.resetReminder('filter', now);
+  assert.equal(state.daysUntilReminder('filter', now), 365);
+});
+
+test('LED brightness limits are clamped and ordered', () => {
+  const state = new DeviceState(stateBytes({ 18: 5, 19: 80 }));
+  assert.equal(state.minLedBrightness, 5);
+  assert.equal(state.maxLedBrightness, 80);
+  state.setLedBrightness(-3, 140);
+  assert.equal(state.toBuffer()[18], 0);
+  assert.equal(state.toBuffer()[19], 100);
+  assert.throws(() => state.setLedBrightness(60, 40));
+});
+
+test('device info: particle level, VOC and fan error (pyboneco thresholds)', () => {
+  assert.equal(particleLevelFromRaw(0), null);
+  assert.equal(particleLevelFromRaw(65535), null);
+  assert.equal(particleLevelFromRaw(1), 1);
+  assert.equal(particleLevelFromRaw(324), 1);
+  assert.equal(particleLevelFromRaw(325), 2);
+  assert.equal(particleLevelFromRaw(1200), 2);
+  assert.equal(particleLevelFromRaw(1500), 3);
+  assert.equal(particleLevelFromRaw(2000), 4);
+  assert.equal(particleLevelFromRaw(5000), 5);
+
+  const raw = Buffer.alloc(20);
+  raw[0] = 13;
+  raw[1] = 0x40 | 0x20; // fan error, front cover
+  raw.writeUInt16LE(700, 4);
+  raw.writeUInt16LE(123, 6);
+  const info = parseDeviceInfo(raw);
+  assert.equal(info.deviceType, 13);
+  assert.equal(info.fanError, true);
+  assert.equal(info.frontCoverError, true);
+  assert.equal(info.particleLevel, 2);
+  assert.equal(info.voc, 123);
+  raw.writeUInt16LE(65535, 6);
+  assert.equal(parseDeviceInfo(raw).voc, null);
 });
 
 console.log(`\n${testCount} tests passed`);

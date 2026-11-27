@@ -483,6 +483,32 @@ async function main(): Promise<void> {
   await endlessConnection.dispose();
   ok('endless new nonces fail with counts, and the full login exchange is logged and recorded');
 
+  // Two devices of the app scanning at the same moment take turns on the radio.
+  let activeScans = 0;
+  let mostActiveScans = 0;
+  const countingManager: BleManagerLike = {
+    discover: async (filter?: string[], timeout?: number) => {
+      activeScans++;
+      mostActiveScans = Math.max(mostActiveScans, activeScans);
+      await sleep(30);
+      try {
+        return await manager.discover(filter, timeout);
+      } finally {
+        activeScans--;
+      }
+    },
+    find: (uuid: string, timeout?: number) => manager.find(uuid, timeout),
+  };
+  const firstDevice = new BonecoConnection(countingManager, 'peripheral-1', silent, FAST_TIMINGS);
+  const secondDevice = new BonecoConnection(countingManager, 'peripheral-2', silent, FAST_TIMINGS);
+  await Promise.all([
+    firstDevice.scanForDevice(10),
+    secondDevice.scanForDevice(10),
+    BonecoConnection.discoverDevices(countingManager, 10),
+  ]);
+  assert.equal(mostActiveScans, 1, 'scans of different devices never overlap');
+  ok('scans of several devices take turns (app-wide radio lock)');
+
   await Promise.all([
     connection.run(key, async (session) => session.readState()),
     connection.run(key, async (session) => session.readInfo()),

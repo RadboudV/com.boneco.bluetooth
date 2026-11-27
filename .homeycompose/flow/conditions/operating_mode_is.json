@@ -1,0 +1,45 @@
+{
+  "id": "operating_mode_is",
+  "title": {
+    "en": "The operating mode !{{is|is not}}",
+    "nl": "De werking !{{is|is niet}}"
+  },
+  "titleFormatted": {
+    "en": "The operating mode !{{is|is not}} [[operating_mode]]",
+    "nl": "De werking !{{is|is niet}} [[operating_mode]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=climate|h700"
+    },
+    {
+      "name": "operating_mode",
+      "type": "dropdown",
+      "values": [
+        {
+          "id": "humidifier",
+          "label": {
+            "en": "Humidify",
+            "nl": "Bevochtigen"
+          }
+        },
+        {
+          "id": "purifier",
+          "label": {
+            "en": "Purify",
+            "nl": "Zuiveren"
+          }
+        },
+        {
+          "id": "hybrid",
+          "label": {
+            "en": "Humidify + purify",
+            "nl": "Bevochtigen + zuiveren"
+          }
+        }
+      ]
+    }
+  ]
+}

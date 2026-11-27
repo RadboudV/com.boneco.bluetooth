@@ -1,0 +1,45 @@
+{
+  "id": "set_operating_mode",
+  "title": {
+    "en": "Set operating mode",
+    "nl": "Werking instellen"
+  },
+  "titleFormatted": {
+    "en": "Set operating mode to [[operating_mode]]",
+    "nl": "Werking instellen op [[operating_mode]]"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=climate|h700"
+    },
+    {
+      "name": "operating_mode",
+      "type": "dropdown",
+      "values": [
+        {
+          "id": "humidifier",
+          "label": {
+            "en": "Humidify",
+            "nl": "Bevochtigen"
+          }
+        },
+        {
+          "id": "purifier",
+          "label": {
+            "en": "Purify",
+            "nl": "Zuiveren"
+          }
+        },
+        {
+          "id": "hybrid",
+          "label": {
+            "en": "Humidify + purify",
+            "nl": "Bevochtigen + zuiveren"
+          }
+        }
+      ]
+    }
+  ]
+}

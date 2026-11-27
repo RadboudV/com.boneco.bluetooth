@@ -1,0 +1,62 @@
+{
+  "name": {
+    "en": "Fan F225 / F235 / X500 (experimental)",
+    "nl": "Ventilator F225 / F235 / X500 (experimenteel)"
+  },
+  "class": "fan",
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "ble"
+  ],
+  "capabilities": [
+    "onoff",
+    "boneco_fan_level",
+    "locked",
+    "boneco_alarm_fan",
+    "measure_signal_strength"
+  ],
+  "capabilitiesOptions": {
+    "locked": {
+      "title": {
+        "en": "Child lock",
+        "nl": "Kinderslot"
+      },
+      "insights": false
+    },
+    "measure_signal_strength": {
+      "title": {
+        "en": "Bluetooth signal",
+        "nl": "Bluetooth-signaal"
+      },
+      "units": {
+        "en": "dBm"
+      },
+      "decimals": 0
+    },
+    "boneco_fan_level": {
+      "title": {
+        "en": "Fan speed",
+        "nl": "Ventilatorsnelheid"
+      },
+      "min": 1,
+      "max": 32
+    }
+  },
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "pair": [
+    {
+      "id": "pair_boneco"
+    }
+  ],
+  "repair": [
+    {
+      "id": "repair_boneco"
+    }
+  ]
+}

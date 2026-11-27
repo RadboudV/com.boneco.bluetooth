@@ -1,0 +1,14 @@
+{
+  "id": "water_tank_empty",
+  "title": {
+    "en": "The water tank became empty",
+    "nl": "De watertank is leeg geraakt"
+  },
+  "args": [
+    {
+      "type": "device",
+      "name": "device",
+      "filter": "driver_id=w400|climate|h700"
+    }
+  ]
+}
