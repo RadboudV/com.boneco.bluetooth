@@ -243,11 +243,12 @@ export class BonecoConnection {
   }
 
   /** Scan for BONECO devices that advertise the BONECO manufacturer data. */
-  static async discoverDevices(ble: BleManagerLike, timeoutMs = 10_000):
+  static async discoverDevices(ble: BleManagerLike, timeoutMs = 10_000, onScanned?: (totalAdvertisements: number) => void):
     Promise<Array<{ advertisement: BleAdvertisementLike; data: AdvertisementData }>> {
     const advertisements = await radioLock.run(
       () => withTimeout(ble.discover(undefined, timeoutMs), timeoutMs + 5_000, 'Bluetooth scan'),
     );
+    onScanned?.(advertisements.length);
     return advertisements
       .map((advertisement) => ({ advertisement, data: parseAdvertisement(advertisement.manufacturerData) }))
       .filter((entry) => entry.data.isBonecoDevice);
@@ -279,6 +280,7 @@ export class BonecoConnection {
    * while a connection is open. The scan result also refreshes the cached advertisement.
    */
   refreshSignalStrength(scanMs = 3_000): Promise<number | null> {
+    if (this.disposed) return Promise.resolve(null);
     return this.enqueue(async () => {
       if (this.isConnected || Date.now() - this.lastSignalScanAt < this.timings.signalRefreshMs) {
         return this.lastSignalStrength;
@@ -328,6 +330,7 @@ export class BonecoConnection {
    * the work must therefore be safe to repeat (reads, and writes of a complete state, are).
    */
   run<T>(deviceKeyHex: string, work: (session: ConnectedSession) => Promise<T>): Promise<T> {
+    if (this.disposed) return Promise.reject(new Error('Connection closed: the device was removed'));
     if (!deviceKeyHex) return Promise.reject(new Error('No pairing key stored; repair the device'));
     return this.enqueue(async () => {
       this.cancelIdleTimer();
@@ -429,6 +432,7 @@ export class BonecoConnection {
     // Homey needs 3.7-6 s to discover the login service, against the W400's ~5.2 s login window,
     // so about half of the attempts miss it: try up to CONNECTION_ATTEMPTS times.
     for (let attempt = 1; attempt <= CONNECTION_ATTEMPTS; attempt++) {
+      if (this.disposed) throw new Error('Connection closed: the device was removed');
       try {
         // Connect + login holds the app-wide radio lock, so another BONECO device's scan cannot delay the login.
         const { peripheral, data, gatt } = await radioLock.run(async () => {
@@ -445,6 +449,11 @@ export class BonecoConnection {
             throw error;
           }
         });
+        // dispose() ran while this connection was being set up: close it instead of keeping it open.
+        if (this.disposed) {
+          await this.disconnectPeripheral(peripheral);
+          throw new Error('Connection closed: the device was removed');
+        }
         const connection: OpenConnection = {
           peripheral,
           session: this.createSession(data, gatt),
