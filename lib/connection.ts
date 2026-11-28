@@ -17,6 +17,7 @@ import {
   AuthCharacteristics, DataCharacteristics, GattAccess,
 } from './gatt';
 import { DeviceFamily } from './models';
+import { loginMessageForLog } from './known-keys';
 
 // Minimal shapes of the Homey BLE objects this file uses (see the Homey SDK v3 docs:
 // ManagerBLE, BleAdvertisement, BlePeripheral, BleService, BleCharacteristic).
@@ -631,7 +632,8 @@ export class BonecoConnection {
     // Every login message is kept, so a failed login can be logged in full even without debug logging.
     const loginTrace: string[] = [];
     const debug = (direction: string, data: Buffer) => {
-      const line = `+${Date.now() - startedAt}ms ${direction} ${data.toString('hex')}`;
+      // The key message is masked: the log ends up in the console, in "Last error" and in bug reports.
+      const line = `+${Date.now() - startedAt}ms ${direction} ${loginMessageForLog(data.toString('hex'))}`;
       if (loginTrace.length < 40) loginTrace.push(line);
       if (this.isDebugLogging?.()) this.log(`Login ${line}`);
     };

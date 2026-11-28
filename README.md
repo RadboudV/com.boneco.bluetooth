@@ -96,18 +96,23 @@ Authentication is BONECO's AES-128 challenge/response:
 3. When pairing (no key yet), Homey answers with the fixed level-0 key, the user presses the power button,
    the W400 confirms on `fdce2348`, and after a `05 00…` request it sends its 16-byte key (`06 00 00 <key>`).
 
-The key is stored in the device store, so pairing is needed only once.
+The key is stored in the device store and in the app setting `deviceKeys` (by peripheral id), so a device
+can be added again without pairing mode. The W400 keeps the same key until it is reset (hold the power button
+10 s, LED red); then it hands out a new one. Logs show only the first 4 characters of a key (`61ef****…`).
 
 ## Pairing
 
 1. Close the BONECO app on your phone and keep the device close to Homey.
-2. Add device → BONECO Bluetooth → choose the driver for your model → select the device and tap **Pair**.
-3. When asked, hold the power button for at least 7 s until the LED flashes blue (pairing mode).
-4. When asked, press the power button once to confirm.
+2. Add device → BONECO (non-SMART) → choose the driver for your model → select the device and tap **Pair**.
+3. If Homey has a key for this device (an earlier pairing, a deleted device, or a pairing that received the key
+   but failed afterwards), it logs in with that key: no pairing mode or button press needed.
+4. Otherwise, or when that key is refused: hold the power button until the LED flashes blue (about 7 s; not 10 s,
+   that resets the device), release it, and press the power button once when asked.
 
-The app retries up to three times and tells you when to repeat a step.
-
-If the key stops working (for example after a factory reset), use **Repair** on the device.
+When the device refuses the pairing request, unplug it for 10 seconds and try again; holding the button again
+while the LED still flashes blue does not help. Pairing that receives the key but fails in the last step falls
+back to a normal login with that key. Note: `homey app run` uninstalls the app on exit, which also clears the
+saved keys; use `homey app install` to keep them.
 
 ## Development
 

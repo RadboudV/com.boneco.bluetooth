@@ -11,6 +11,7 @@ import {
   parseAdvertisement, parseDeviceInfo, buildSoftwareVersion, normalizeUuid, modeStatusFromId, MODE_IDS,
   particleLevelFromRaw, operatingModeFromId, RESET_COUNTER_VALUE,
 } from '../lib/protocol';
+import { maskKey, loginMessageForLog } from '../lib/known-keys';
 import {
   DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
 } from '../lib/models';
@@ -347,6 +348,14 @@ test('device info: particle level, VOC and fan error (pyboneco thresholds)', () 
   assert.equal(info.voc, 123);
   raw.writeUInt16LE(65535, 6);
   assert.equal(parseDeviceInfo(raw).voc, null);
+});
+
+
+test('device keys are masked in logs: first 4 characters, the rest stars', () => {
+  assert.equal(maskKey('61ef63f773db77d2ca9552c1b1792040'), '61ef' + '*'.repeat(28));
+  assert.equal(loginMessageForLog('06000061ef63f773db77d2ca9552c1b179204000'), '06000061ef' + '*'.repeat(28) + '00');
+  assert.equal(loginMessageForLog('0400020000000000000000000000000000000000'), '0400020000000000000000000000000000000000');
+  assert.equal(loginMessageForLog('0101e1304eac240b073b806af4058384241e0000'), '0101e1304eac240b073b806af4058384241e0000');
 });
 
 console.log(`\n${testCount} tests passed`);
