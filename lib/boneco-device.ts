@@ -28,12 +28,12 @@ const SETABLE_CAPABILITIES = ['onoff', 'target_humidity', 'boneco_operating_mode
 
 const HUMIDIFIER_CAPABILITIES = [
   'onoff',
+  'boneco_fan_level',
   'target_humidity',
   'boneco_humidity_setpoint',
   'measure_humidity',
   'measure_temperature',
   'boneco_mode',
-  'boneco_fan_level',
   'locked',
   'boneco_alarm_no_water',
   'boneco_alarm_cleaning',
@@ -46,13 +46,13 @@ const HUMIDIFIER_CAPABILITIES = [
 
 const SIMPLE_CLIMATE_CAPABILITIES = [
   'onoff',
+  'boneco_fan_level',
   'target_humidity',
   'boneco_humidity_setpoint',
   'measure_humidity',
   'measure_temperature',
   'boneco_operating_mode',
   'boneco_mode',
-  'boneco_fan_level',
   'locked',
   'boneco_alarm_no_water',
   'boneco_alarm_filter',
@@ -64,14 +64,30 @@ const SIMPLE_CLIMATE_CAPABILITIES = [
   'measure_signal_strength',
 ];
 
+// Fan level and target humidity come first (the sliders), then the sensors; air quality and VOC
+// sit with the readings. Keep this in step with each driver's driver.compose.json capabilities.
 const TOP_CLIMATE_CAPABILITIES = [
-  ...SIMPLE_CLIMATE_CAPABILITIES.slice(0, 5),
+  'onoff',
+  'boneco_fan_level',
+  'target_humidity',
+  'boneco_humidity_setpoint',
+  'measure_humidity',
+  'measure_temperature',
   'boneco_air_quality',
   'boneco_voc',
-  ...SIMPLE_CLIMATE_CAPABILITIES.slice(5, 11),
+  'boneco_operating_mode',
+  'boneco_mode',
+  'locked',
+  'boneco_alarm_no_water',
+  'boneco_alarm_filter',
   'boneco_alarm_change_water',
   'boneco_alarm_front_cover',
-  ...SIMPLE_CLIMATE_CAPABILITIES.slice(11),
+  'boneco_alarm_cleaning',
+  'boneco_alarm_iss',
+  'boneco_alarm_fan',
+  'boneco_days_until_cleaning',
+  'boneco_days_until_filter',
+  'measure_signal_strength',
 ];
 
 /** Fans: measure_temperature is added once the fan reports a temperature. */
@@ -146,6 +162,12 @@ export default class BonecoDevice extends Homey.Device {
   private moduleInfoRead = false;
   /** While the user's new LED brightness settings are being saved, they are not overwritten from the device. */
   private savingLedSettings = false;
+  /**
+   * Target humidity the user last set, as a percentage, kept until the device reports it back. The W400
+   * ignores a target-humidity change while it is off and reverts to its stored value, so the value is
+   * re-applied on every write (for example when the device is switched on) and shown meanwhile.
+   */
+  private pendingTargetHumidity?: number;
 
   /** Protocol variant; overridden by each driver's device class. */
   get family(): DeviceFamily {
@@ -403,11 +425,15 @@ export default class BonecoDevice extends Homey.Device {
 
   /** Read the current state, change it, write it back; withDevice then re-reads it. */
   private async writeChanges(changes: RequestedChanges): Promise<void> {
+    if (changes.target_humidity !== undefined) {
+      this.pendingTargetHumidity = Math.round(changes.target_humidity * 100);
+    }
     await this.withDevice(async (session) => {
       const state = await session.readState();
       if (changes.onoff !== undefined) state.enabled = changes.onoff;
       if (changes.locked !== undefined) state.locked = changes.locked;
-      if (changes.target_humidity !== undefined) state.setTargetHumidity(changes.target_humidity * 100);
+      // Re-apply the user's target humidity on every write, so switching the device on carries it over.
+      if (this.pendingTargetHumidity !== undefined) state.setTargetHumidity(this.pendingTargetHumidity);
       // Operating mode before mode: it decides which modes are available (purifier: Normal only).
       if (changes.boneco_operating_mode !== undefined) {
         state.setOperatingMode(operatingModeFromId(changes.boneco_operating_mode));
@@ -493,21 +519,32 @@ export default class BonecoDevice extends Homey.Device {
       if (info.temperature !== null && !this.hasCapability('measure_temperature')) {
         await this.addCapability('measure_temperature').catch(this.error.bind(this));
       }
-      await this.setValue('measure_temperature', info.temperature);
+      await this.setValue('measure_temperature', state.enabled ? info.temperature : null);
       await this.updateDeviceSettings(state, info);
       return;
     }
 
+    // The W400 stops measuring while it is off and then reports a stale, invalid reading (seen as a
+    // static 25 °C / 45 %), so temperature and humidity are shown as unknown while the device is off.
+    const measuredHumidity = state.enabled ? info.humidity : null;
+    const measuredTemperature = state.enabled ? info.temperature : null;
+
+    // Show the pending target humidity until the device has adopted it; clear it once it matches.
+    if (this.pendingTargetHumidity !== undefined && state.targetHumidity === this.pendingTargetHumidity) {
+      this.pendingTargetHumidity = undefined;
+    }
+    const shownTargetHumidity = this.pendingTargetHumidity ?? state.targetHumidity;
+
     const mode = MODE_IDS[state.modeStatus];
     const operatingMode = state.operatingMode === OperationMode.None ? null : OPERATING_MODE_IDS[state.operatingMode];
 
-    await this.setValue('target_humidity', state.targetHumidity / 100);
+    await this.setValue('target_humidity', shownTargetHumidity / 100);
     // Homey shows target_humidity as a fraction (0.6 %) outside the slider; this sensor shows 60 %.
-    await this.setValue('boneco_humidity_setpoint', state.targetHumidity);
+    await this.setValue('boneco_humidity_setpoint', shownTargetHumidity);
     await this.setValue('boneco_mode', mode);
     await this.setValue('boneco_operating_mode', operatingMode);
-    await this.setValue('measure_humidity', info.humidity);
-    await this.setValue('measure_temperature', info.temperature);
+    await this.setValue('measure_humidity', measuredHumidity);
+    await this.setValue('measure_temperature', measuredTemperature);
     await this.setValue('boneco_alarm_no_water', info.noWater);
     await this.setValue('boneco_alarm_cleaning', state.cleaningNeeded);
     await this.setValue('boneco_alarm_iss', state.changeIssNeeded);
@@ -579,7 +616,7 @@ export default class BonecoDevice extends Homey.Device {
     }
     const model = modelForDeviceType(info.deviceType);
     const wanted: Record<string, string | number> = {
-      model: `${modelNumberForDeviceType(info.deviceType) ?? '?'} (type ${info.deviceType})`,
+      model: modelNumberForDeviceType(info.deviceType) ?? '?',
       firmware_version: info.softwareVersion,
       hardware_version: info.hardwareVersion,
       serial_number: String(info.serialNumber),

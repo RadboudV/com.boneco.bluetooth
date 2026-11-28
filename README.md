@@ -9,12 +9,14 @@ The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by thi
 
 ## Drivers
 
-| Driver | Models (device type) | Status |
+| Driver | Models | Status |
 |---|---|---|
-| `w400` — W400 air washer | W400 (2), W400 CN (8) | tested |
-| `climate` — H300 / H320 / H400 / H500 / H600 hybrid | H300 (1, 7), H400/H500 (3, 9), H600 (6), H320 (15, 16) | untested, protocol from pyboneco |
-| `h700` — H700 hybrid | H700 (13), H700 US (14) | untested, protocol from pyboneco |
-| `fan` — F225 / F235 / X500 | F225 (11), F235 (12), X500 (5) | **experimental** |
+| `w400` — W400 air washer | W400, W400 CN | tested |
+| `climate` — H300 / H320 / H400 / H500 / H600 hybrid | H300, H400, H500, H600, H320 | untested, protocol from pyboneco |
+| `h700` — H700 hybrid | H700, H700 US | untested, protocol from pyboneco |
+| `fan` — F225 / F235 / X500 | F225, F235, X500 | **experimental** |
+
+The device-type number each model reports (byte 0 of the device info) is in `lib/models.ts`.
 
 The pairing list of each driver shows the devices whose Bluetooth name matches one of its models (and devices
 with an unknown name); after pairing the device type is checked and a model of another driver is refused

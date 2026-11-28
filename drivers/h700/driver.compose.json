@@ -12,6 +12,7 @@
   ],
   "capabilities": [
     "onoff",
+    "boneco_fan_level",
     "target_humidity",
     "boneco_humidity_setpoint",
     "measure_humidity",
@@ -20,7 +21,6 @@
     "boneco_voc",
     "boneco_operating_mode",
     "boneco_mode",
-    "boneco_fan_level",
     "locked",
     "boneco_alarm_no_water",
     "boneco_alarm_filter",

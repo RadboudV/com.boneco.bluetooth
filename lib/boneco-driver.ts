@@ -257,7 +257,7 @@ export default class BonecoDriver extends Homey.Driver {
           data: { id: selected.peripheralUuid },
           store: { deviceKey: result.deviceKeyHex, address: selected.address, deviceType: result.info.deviceType },
           settings: {
-            model: `${modelNumberForDeviceType(result.info.deviceType) ?? '?'} (type ${result.info.deviceType})`,
+            model: modelNumberForDeviceType(result.info.deviceType) ?? '?',
             firmware_version: result.info.softwareVersion,
             hardware_version: result.info.hardwareVersion,
             serial_number: String(result.info.serialNumber),

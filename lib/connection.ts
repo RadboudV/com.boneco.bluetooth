@@ -105,8 +105,6 @@ export interface ConnectionTimings {
   idleDisconnectMs: number;
   /** Pause before the retry of a failed connection attempt. */
   retryDelayMs: number;
-  /** While pairing: pause after (un)subscribing and before the login, so the device has caught up. */
-  pairingSettleMs: number;
 }
 
 const MAX_RECORDED_EVENTS = 25;
@@ -127,7 +125,6 @@ export const DEFAULT_TIMINGS: ConnectionTimings = {
   pairingTimeoutMs: 90_000,
   idleDisconnectMs: 15_000,
   retryDelayMs: 3_000,
-  pairingSettleMs: 400,
 };
 
 interface OpenConnection {
@@ -665,9 +662,6 @@ export class BonecoConnection {
               (data) => authSession.handleServiceNotification(data),
             ), step, 'Subscribing to the button confirmation');
             serviceSubscribed = true;
-            // Homey may report the subscription before the device has it; the pairing request is refused
-            // (04 00 0a) when the button confirmation channel is not active yet. Only used while pairing.
-            await delay(this.timings.pairingSettleMs);
             await writeAuth(authSession.challengeResponse(0), 'Pairing request');
             break;
           case AuthState.ConfirmWaiting:
@@ -677,7 +671,6 @@ export class BonecoConnection {
             if (serviceSubscribed) {
               await withTimeout(characteristics.authAndService.unsubscribeFromNotifications(), step, 'Unsubscribing');
               serviceSubscribed = false;
-              await delay(this.timings.pairingSettleMs);
             }
             await writeAuth(authSession.keyRequestBuffer(), 'Requesting the key');
             break;
@@ -687,9 +680,6 @@ export class BonecoConnection {
               throw new BluetoothStepError(`The ${this.deviceLabel} keeps restarting the login (${describeNonces(authSession)})`);
             }
             if (authSession.nonceCount > 1) this.log(`The ${this.deviceLabel} sent a new nonce; answering with the newest one`);
-            // While pairing, give the device a moment to store the key it just sent before logging in with it.
-            // (A normal login answers at once: the device drops connections that do not log in within ~5 s.)
-            if (pairingCallbacks) await delay(this.timings.pairingSettleMs);
             await writeAuth(authSession.challengeResponse(1), 'Login');
             break;
           case AuthState.AuthSuccess:
