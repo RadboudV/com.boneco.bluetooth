@@ -71,7 +71,7 @@
           "en": "Lowest brightness of the display and LEDs (0-100 %). Read from the device on every poll; must not be higher than the maximum.",
           "nl": "Laagste helderheid van display en leds (0-100 %). Wordt bij elke uitlezing van het apparaat overgenomen; mag niet hoger zijn dan het maximum."
         },
-        "value": 0,
+        "value": 10,
         "min": 0,
         "max": 100,
         "step": 1,
