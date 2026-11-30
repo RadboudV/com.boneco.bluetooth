@@ -64,6 +64,19 @@ switching it off for some of them.
 After switching on, or changing the mode or fan level, the app reads the state every second until the
 fan level is stable, because the W400 ramps the fan up step by step.
 
+### W400 behaviour
+
+Observed on the W400, worth knowing when reading its values:
+
+- **Auto mode standby:** in Auto mode, when the measured humidity is already above the target, the W400
+  stops humidifying and goes into a standby (the LED blinks slowly). It still reports its values over
+  Bluetooth, but the fan is idle until the humidity drops below the target again.
+- **Slow sensor updates:** the W400 refreshes its own readings slowly — temperature about once every
+  5 minutes and humidity about once every 10 minutes. Polling more often than that does not give fresher
+  numbers; the same value is returned until the device updates it.
+- **Off = not measuring:** while the device is off it stops measuring and reports a stale value (seen as a
+  static 25 °C / 45 %), so the app shows temperature and humidity as unknown when the device is off.
+
 Flow cards (app level, `.homeycompose/flow/`, each with a device filter for the drivers it applies to):
 triggers for water tank empty/refilled, cleaning due, filter due, target humidity changed, mode changed and
 operating mode changed; conditions for water tank empty, mode and operating mode; actions to set mode,
