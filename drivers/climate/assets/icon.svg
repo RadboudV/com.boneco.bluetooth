@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="960" viewBox="0 0 960 960">
-  <g transform="scale(9.6)">
-  <rect x="27" y="26" width="46" height="60" rx="10" fill="none" stroke="#000" stroke-width="5"/>
-  <circle cx="50" cy="42" r="7" fill="none" stroke="#000" stroke-width="5"/>
-  <line x1="36" y1="60" x2="64" y2="60" stroke="#000" stroke-width="5" stroke-linecap="round"/>
-  <line x1="36" y1="72" x2="64" y2="72" stroke="#000" stroke-width="5" stroke-linecap="round"/>
-  <path d="M82 8 C82 8 74 18 74 23 a8 8 0 0 0 16 0 C90 18 82 8 82 8z" fill="#000"/>
+  <g transform="scale(9.6)" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M36 36 Q50 24 64 36"/>
+    <rect x="20" y="36" width="60" height="48" rx="9"/>
+    <circle cx="50" cy="60" r="9"/>
+    <line x1="34" y1="47" x2="46" y2="47"/>
   </g>
 </svg>
