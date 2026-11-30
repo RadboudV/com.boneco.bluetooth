@@ -1,6 +1,6 @@
 {
   "id": "com.boneco.bluetooth",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "compatibility": ">=12.2.0",
   "runtime": "nodejs",
   "sdk": 3,
@@ -12,8 +12,8 @@
     "nl": "BONECO (non-SMART)"
   },
   "description": {
-    "en": "Full control over your BONECO Bluetooth air purifiers, humidifiers and fans.",
-    "nl": "Met deze app hebt u volledige controle over uw BONECO Bluetooth-luchtreinigers, luchtbevochtigers en ventilatoren."
+    "en": "Experience effortless, automated indoor air comfort with the BONECO Bluetooth line of products.",
+    "nl": "Ervaar moeiteloos, geautomatiseerd comfort voor de binnenlucht met de BONECO Bluetooth-productlijn."
   },
   "category": [
     "climate"
