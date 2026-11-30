@@ -101,6 +101,12 @@ export interface ConnectionTimings {
   nonceTimeoutMs: number;
   /** Login timeout once the nonce is there (normal connect). */
   loginTimeoutMs: number;
+  /**
+   * Deadline for discovering the login service during connect+login. The W400 answers the first GATT
+   * request 3.6-6.2 s after connect (variable), and drops the link ~5 s after connect, so a connect
+   * slower than this is already lost: fail fast and let the next attempt try a fresh connect.
+   */
+  loginServiceDeadlineMs: number;
   /** Pairing timeout, including the wait for the button press. */
   pairingTimeoutMs: number;
   /** Disconnect after this much idle time. */
@@ -110,8 +116,12 @@ export interface ConnectionTimings {
 }
 
 const MAX_RECORDED_EVENTS = 25;
-/** Connection attempts per operation (each with its own scan, connect, discovery and login). */
-const CONNECTION_ATTEMPTS = 3;
+/**
+ * Connection attempts per operation (each with its own scan, connect, discovery and login). The connect
+ * time is roughly a coin flip against the W400's login window, so more attempts raise the odds of
+ * catching a fast one; fail-fast (loginServiceDeadlineMs) keeps each miss cheap.
+ */
+const CONNECTION_ATTEMPTS = 6;
 /** Homey's discover() may run longer than the requested scan time. */
 const SCAN_MARGIN_MS = 15_000;
 /** After a failed signal scan, try again after this long. */
@@ -124,9 +134,10 @@ export const DEFAULT_TIMINGS: ConnectionTimings = {
   findTimeoutMs: 10_000,
   nonceTimeoutMs: 6_000,
   loginTimeoutMs: 8_000,
+  loginServiceDeadlineMs: 5_000,
   pairingTimeoutMs: 90_000,
   idleDisconnectMs: 15_000,
-  retryDelayMs: 3_000,
+  retryDelayMs: 2_000,
 };
 
 interface OpenConnection {
@@ -450,8 +461,8 @@ export class BonecoConnection {
     await this.close();
 
     let lastError: unknown;
-    // Homey needs 3.7-6 s to discover the login service, against the W400's ~5.2 s login window,
-    // so about half of the attempts miss it: try up to CONNECTION_ATTEMPTS times.
+    // The connect time is a coin flip against the W400's ~5 s login window, so about half of the
+    // attempts miss it: try up to CONNECTION_ATTEMPTS times, each failing fast when the connect is slow.
     for (let attempt = 1; attempt <= CONNECTION_ATTEMPTS; attempt++) {
       if (this.disposed) throw new Error('Connection closed: the device was removed');
       try {
@@ -461,7 +472,8 @@ export class BonecoConnection {
           try {
             // Login first: the device drops a connection that has not logged in within about 5 s.
             const startedAt = Date.now();
-            const authCharacteristics = await opened.gatt.authCharacteristics();
+            // Fail fast: a login-service discovery slower than the window means this connect already lost.
+            const authCharacteristics = await opened.gatt.authCharacteristics(this.timings.loginServiceDeadlineMs);
             await this.authorize(authCharacteristics, new AuthSession(deviceKeyHex), this.timings.loginTimeoutMs);
             this.log(`Logged in after ${Date.now() - startedAt} ms`);
             return { ...opened, data: await opened.gatt.dataCharacteristics() };
