@@ -429,6 +429,24 @@ export default class BonecoDriver extends Homey.Driver {
   }
 
   /**
+   * Whether to use the advertisement subscription: the BLE manager must offer it, and - when Homey
+   * exposes hasFeature - the 'ble-advertisements' feature must be present. hasFeature is not in the SDK's
+   * TypeScript types and is absent on older Homeys, so it is read defensively; when it cannot be read, the
+   * decision falls back to whether the subscribe/unsubscribe methods exist (they are only present when the
+   * feature is), and any failure in the subscription path itself drops back to scanning.
+   */
+  private canSubscribeToAdvertisements(connection: BonecoConnection): boolean {
+    if (!connection.supportsAdvertisementSubscription()) return false;
+    const homey = this.homey as unknown as { hasFeature?: (feature: string) => boolean };
+    if (typeof homey.hasFeature !== 'function') return true;
+    try {
+      return homey.hasFeature('ble-advertisements');
+    } catch {
+      return true;
+    }
+  }
+
+  /**
    * Wait until the device advertises pairing mode. On Homeys that support advertisement subscriptions
    * ('ble-advertisements'), a push subscription is used: it delivers only live advertisements, so the
    * pairing flag and RSSI are current (no stored copies) and it does not hammer the radio with scans.
@@ -439,7 +457,7 @@ export default class BonecoDriver extends Homey.Driver {
     connection: BonecoConnection,
     sendStatus: (status: string, detail?: string) => void,
   ): Promise<void> {
-    if (this.homey.hasFeature('ble-advertisements') && connection.supportsAdvertisementSubscription()) {
+    if (this.canSubscribeToAdvertisements(connection)) {
       try {
         await this.waitForPairingModeBySubscription(run, connection, sendStatus);
         return;
@@ -463,14 +481,14 @@ export default class BonecoDriver extends Homey.Driver {
       let settled = false;
       let stop: (() => Promise<void>) | undefined;
       let timeoutTimer: ReturnType<typeof this.homey.setTimeout>;
-      let cancelPoll: ReturnType<typeof this.homey.setInterval>;
+      let cancelTimer: ReturnType<typeof this.homey.setTimeout>;
       const counts = { updates: 0, pairingFlag: 0 };
 
       const finish = (error?: Error): void => {
         if (settled) return;
         settled = true;
         this.homey.clearTimeout(timeoutTimer);
-        this.homey.clearInterval(cancelPoll);
+        this.homey.clearTimeout(cancelTimer);
         if (stop) void stop();
         if (error) reject(error); else resolve();
       };
@@ -481,9 +499,15 @@ export default class BonecoDriver extends Homey.Driver {
         finish(new PairingModeTimeoutError(this.homey.__('pair.pairing_mode_timeout')));
       }, WAIT_FOR_PAIRING_MODE_MS);
       // The subscription may deliver nothing if the device is off, so poll the run's cancel flag too.
-      cancelPoll = this.homey.setInterval(() => {
-        if (run.cancelled) finish(new PairingCancelledError('Pairing was stopped'));
-      }, 500);
+      const pollCancel = (): void => {
+        if (settled) return;
+        if (run.cancelled) {
+          finish(new PairingCancelledError('Pairing was stopped'));
+          return;
+        }
+        cancelTimer = this.homey.setTimeout(pollCancel, 500);
+      };
+      cancelTimer = this.homey.setTimeout(pollCancel, 500);
 
       sendStatus('waiting_for_pairing_mode');
 
