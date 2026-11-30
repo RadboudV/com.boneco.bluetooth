@@ -15,6 +15,8 @@
     "en": "Experience effortless, automated indoor air comfort with the BONECO Bluetooth line of products.",
     "nl": "Ervaar moeiteloos, geautomatiseerd comfort voor de binnenlucht met de BONECO Bluetooth-productlijn."
   },
+  "homepage": "https://github.com/RadboudV/com.boneco.bluetooth",
+  "support": "https://github.com/RadboudV/com.boneco.bluetooth/issues",
   "category": [
     "climate"
   ],
