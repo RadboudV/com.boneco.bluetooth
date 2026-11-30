@@ -173,7 +173,8 @@ homey app run       # builds TypeScript and regenerates app.json from .homeycomp
 `app.json` is generated from `.homeycompose/`; edit the compose files, not app.json. It stays in git:
 the Homey CLI refuses to build without an existing `app.json` (it only regenerates it). Before pulling,
 discard your locally regenerated copy with `git restore app.json` to avoid conflicts.
-Bump the version in `.homeycompose/app.json`, `app.json`, `package.json` and `package-lock.json` together.
+Bump the version in `.homeycompose/app.json`, `app.json`, `package.json` and `package-lock.json` together,
+and add an entry for the new version to `.homeychangelog.json` (a short, user-facing note in `en` and `nl`).
 
 Enable **Log raw Bluetooth data** in the device settings to log the raw state/info bytes on every poll.
 
