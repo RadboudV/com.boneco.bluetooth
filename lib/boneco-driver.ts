@@ -200,6 +200,11 @@ export default class BonecoDriver extends Homey.Driver {
     let sessionStarts = 0;
     session.setHandler('get_pairing_outcome', async () => sessionOutcome ?? null);
 
+    // Peripherals whose saved key was already refused in this dialog. The key does not change while the
+    // dialog is open (a reset hands out a new one only after a power cycle), so once it is refused there
+    // is no point trying it again on every "Try again": skip straight to the button prompt instead.
+    const knownKeyRefusedFor = new Set<string>();
+
     /*
      * start_pairing answers at once and pairs in the background: the view's call to a handler times out
      * long before a pairing that waits for pairing mode and the button press is done. The view then
@@ -210,9 +215,10 @@ export default class BonecoDriver extends Homey.Driver {
     session.setHandler('start_pairing', async (selected: DiscoveredDevice) => {
       sessionOutcome = { state: 'running' };
       const startNumber = ++sessionStarts;
+      const tryKnownKey = !knownKeyRefusedFor.has(selected.peripheralUuid);
       const runPromise = this.runPairing(selected, repairDevice, sendStatus, (run) => {
         sessionRun = run;
-      });
+      }, tryKnownKey, () => knownKeyRefusedFor.add(selected.peripheralUuid));
       runPromise.then((result) => {
         sessionOutcome = { state: 'done', result };
         session.emit('pairing_done', result).catch(() => undefined);
@@ -234,6 +240,8 @@ export default class BonecoDriver extends Homey.Driver {
     repairDevice: BonecoDevice | undefined,
     sendStatus: (status: string, detail?: string) => void,
     onRunCreated: (run: PairingRun) => void,
+    tryKnownKey: boolean,
+    onKnownKeyRefused: () => void,
   ): Promise<unknown> {
     {
       const previousRun = activePairingRun;
@@ -259,9 +267,16 @@ export default class BonecoDriver extends Homey.Driver {
       run.connection = connection;
       try {
         // Step 1: a key received before (earlier pairing, deleted device, or a pairing that got the key
-        // but failed afterwards) adds the device without pairing mode. Step 2, when that fails: pairing.
-        const result = await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus)
-          ?? await this.pairWithRetries(run, connection, selected.peripheralUuid, sendStatus);
+        // but failed afterwards) adds the device without pairing mode. It is tried only once per dialog:
+        // once refused the key will not start working, so later "Try again" taps skip to step 2 (pairing)
+        // and the button prompt straight away. Step 2 also runs when there is no saved key at all.
+        let result = tryKnownKey
+          ? await this.addWithKnownKey(run, connection, selected.peripheralUuid, sendStatus)
+          : undefined;
+        if (!result) {
+          if (tryKnownKey) onKnownKeyRefused();
+          result = await this.pairWithRetries(run, connection, selected.peripheralUuid, sendStatus);
+        }
         this.rememberKey(selected.peripheralUuid, result.deviceKeyHex);
         this.checkDeviceType(result.info.deviceType);
 
