@@ -93,6 +93,10 @@ class FakeW400 {
   findFails = false;
   /** Homey's peripheral offers discoverServices(filter); false = only full discovery. */
   targetedDiscovery = true;
+  /** Homey's peripheral offers getService(uuid) (true single-service discovery). */
+  supportsGetService = true;
+  /** Times getService was called, for the test. */
+  getServiceCalls = 0;
   /** Duration of a full service discovery (the real W400 takes 3.7-5 s). */
   fullDiscoveryMs = 0;
   /** The W400 drops a connection that has not subscribed to the login within this time (real: about 5 s). */
@@ -206,6 +210,12 @@ class FakeW400 {
           },
           discoverServices: this.targetedDiscovery
             ? async (filter?: string[]) => services.filter((service) => !filter || filter.includes(service.uuid))
+            : undefined,
+          getService: this.supportsGetService
+            ? async (uuid: string) => {
+              this.getServiceCalls++;
+              return services.find((service) => service.uuid === normalizeUuid(uuid));
+            }
             : undefined,
           disconnect: async () => { this.disconnects++; },
           once: (_event: 'disconnect', listener: () => void) => { this.disconnectListener = listener; },
@@ -370,6 +380,8 @@ async function main(): Promise<void> {
   ok('login-first targeted discovery stays inside the W400 login window');
 
 
+  // An old Homey with neither getService nor targeted discovery: only slow full discovery, which misses the window.
+  fake.supportsGetService = false;
   fake.targetedDiscovery = false;
   const slowLog: string[] = [];
   const slowConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => slowLog.push(args.join(' ')), FAST_TIMINGS);
@@ -382,6 +394,7 @@ async function main(): Promise<void> {
   assert.equal((await fallbackConnection.run(key, async (session) => session.readBluetoothModuleInfo())).modelNumber, 'BLE-W400');
   await fallbackConnection.dispose();
   fake.targetedDiscovery = true;
+  fake.supportsGetService = true;
   fake.fullDiscoveryMs = 0;
   ok('slow full discovery misses the window on all three attempts (the real-world failure); fallback works without the window');
 
@@ -522,6 +535,26 @@ async function main(): Promise<void> {
     assert.equal(deletedFake.openConnections, 0, 'no connection stays open after dispose');
     await assert.rejects(deletedConnection.run(deletedKey, async (session) => session.readState()), /removed/);
     ok('a connection being set up while the device is deleted is closed, and no new one is opened');
+  }
+
+  // getService(uuid) is preferred for the login service when Homey offers it.
+  {
+    const getServiceFake = new FakeW400();
+    const getServiceKey = getServiceFake.deviceKey.toString('hex');
+    const getServiceConnection = new BonecoConnection(getServiceFake.manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    await getServiceConnection.run(getServiceKey, async (session) => session.readState());
+    assert.ok(getServiceFake.getServiceCalls >= 1, 'getService was used for the targeted discovery');
+    await getServiceConnection.dispose();
+
+    // When Homey has no getService, it falls back to discoverServices([uuid]) and still works.
+    const fallbackFake = new FakeW400();
+    fallbackFake.supportsGetService = false;
+    const fallbackKey = fallbackFake.deviceKey.toString('hex');
+    const fallbackConnection = new BonecoConnection(fallbackFake.manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    await fallbackConnection.run(fallbackKey, async (session) => session.readState());
+    assert.equal(fallbackFake.getServiceCalls, 0, 'getService not called when unsupported');
+    await fallbackConnection.dispose();
+    ok('getService is preferred and discoverServices is the fallback');
   }
 
   // Two devices of the app scanning at the same moment take turns on the radio.

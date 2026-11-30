@@ -37,8 +37,10 @@ export interface BleServiceLike {
 
 export interface BlePeripheralLike {
   discoverAllServicesAndCharacteristics(): Promise<BleServiceLike[]>;
-  /** Discover only the given services (UUIDs lowercase without dashes). */
+  /** Discover only the given services (UUIDs lowercase without dashes). Some Homey versions discover all and filter. */
   discoverServices?(serviceFilter?: string[]): Promise<BleServiceLike[]>;
+  /** Discover a single service by UUID (a targeted query, not a full discovery). Preferred when present. */
+  getService?(serviceUuid: string): Promise<BleServiceLike | undefined> | BleServiceLike | undefined;
   disconnect(): Promise<void>;
   once?(event: 'disconnect', listener: () => void): unknown;
   /** Signal strength in dBm (Homey reports 0 when unknown). */

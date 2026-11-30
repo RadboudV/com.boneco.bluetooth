@@ -3,8 +3,8 @@
  *
  * The W400 drops a connection that has not started the login within about 5 seconds, and
  * Homey's discoverAllServicesAndCharacteristics() takes 3.7–5 s for the W400. So only the login
- * service is discovered first; the data service and the Device Information Service follow after
- * the login, and only when needed.
+ * service is discovered first (via getService(uuid) when available, a targeted single-service query);
+ * the data service and the Device Information Service follow after the login, and only when needed.
  */
 
 import { BluetoothModuleInfo, DEVICE_INFORMATION_CHARACTERISTICS, UUIDS, normalizeUuid } from './protocol';
@@ -106,27 +106,34 @@ export class GattAccess {
     if (this.discoveredServices.has(wanted) || this.fullDiscoveryDone) return;
     const startedAt = Date.now();
 
-    let services: BleServiceLike[] = [];
-    if (typeof this.peripheral.discoverServices === 'function') {
-      services = await this.withTimeout(
+    // Prefer getService(uuid): a targeted single-service query. discoverServices([uuid]) is only a filter,
+    // and on some Homey versions it discovers all services first and filters afterwards, which is slower.
+    let service = await this.findSingleService(wanted);
+    let how = service ? 'getService' : '';
+
+    if (!service && typeof this.peripheral.discoverServices === 'function') {
+      const services = await this.withTimeout(
         this.peripheral.discoverServices([wanted]), this.stepTimeoutMs, `Discovering service ${wanted}`,
       );
+      service = services.find((candidate) => normalizeUuid(candidate.uuid) === wanted)
+        ?? (services.length === 1 ? services[0] : undefined);
+      if (service) how = 'discoverServices';
     }
-    // Asked for one service: accept the single answer even if Homey spells its UUID differently.
-    const service = services.find((candidate) => normalizeUuid(candidate.uuid) === wanted)
-      ?? (services.length === 1 ? services[0] : undefined);
+    const serviceMs = Date.now() - startedAt;
 
     if (service) {
+      const charsStartedAt = Date.now();
       const characteristics = service.characteristics && service.characteristics.length > 0
         ? service.characteristics
         : await this.withTimeout(service.discoverCharacteristics(), this.stepTimeoutMs, `Discovering ${wanted} characteristics`);
       this.remember(characteristics);
       this.discoveredServices.add(wanted);
-      this.log(`Service ${wanted.slice(0, 8)} ready after ${Date.now() - startedAt} ms`);
+      this.log(`Service ${wanted.slice(0, 8)} ready after ${Date.now() - startedAt} ms `
+        + `(${how}: service ${serviceMs} ms, characteristics ${Date.now() - charsStartedAt} ms)`);
       return;
     }
 
-    // Targeted discovery not supported or not matching: discover everything once (slow).
+    // Neither targeted path returned the service: discover everything once (slow).
     const allServices = await this.withTimeout(
       this.peripheral.discoverAllServicesAndCharacteristics(), this.stepTimeoutMs, 'Service discovery',
     );
@@ -136,6 +143,22 @@ export class GattAccess {
     }
     this.fullDiscoveryDone = true;
     this.log(`Full service discovery took ${Date.now() - startedAt} ms (${allServices.length} services)`);
+  }
+
+  /** Targeted single-service discovery via getService(uuid), when Homey offers it. */
+  private async findSingleService(wanted: string): Promise<BleServiceLike | undefined> {
+    if (typeof this.peripheral.getService !== 'function') return undefined;
+    try {
+      const service = await this.withTimeout(
+        Promise.resolve(this.peripheral.getService(wanted)), this.stepTimeoutMs, `Getting service ${wanted}`,
+      );
+      if (service && normalizeUuid(service.uuid) === wanted) return service;
+      return undefined;
+    } catch (error) {
+      this.log(`getService(${wanted.slice(0, 8)}) failed, falling back to discovery:`,
+        error instanceof Error ? error.message : String(error));
+      return undefined;
+    }
   }
 
   private remember(characteristics: BleCharacteristicLike[]): void {
