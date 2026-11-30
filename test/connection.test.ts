@@ -18,6 +18,7 @@ const FAST_TIMINGS = {
   findTimeoutMs: 300,
   nonceTimeoutMs: 200,
   loginTimeoutMs: 500,
+  loginServiceDeadlineMs: 300,
   pairingTimeoutMs: 1_000,
   idleDisconnectMs: 150,
   retryDelayMs: 20,
@@ -97,6 +98,11 @@ class FakeW400 {
   supportsGetService = true;
   /** Times getService was called, for the test. */
   getServiceCalls = 0;
+  /** Delay before getService resolves, to simulate the W400's slow first-GATT warm-up. */
+  getServiceDelayMs = 0;
+  /** Number of upcoming connections whose getService is slow (then fast), for the fail-fast test. */
+  slowWarmupConnects = 0;
+  private slowThisConnection = false;
   /** Duration of a full service discovery (the real W400 takes 3.7-5 s). */
   fullDiscoveryMs = 0;
   /** The W400 drops a connection that has not subscribed to the login within this time (real: about 5 s). */
@@ -203,6 +209,8 @@ class FakeW400 {
         this.connectedAt = Date.now();
         this.silentThisConnection = this.silentConnections > 0;
         if (this.silentConnections > 0) this.silentConnections--;
+        this.slowThisConnection = this.slowWarmupConnects > 0;
+        if (this.slowWarmupConnects > 0) this.slowWarmupConnects--;
         return {
           discoverAllServicesAndCharacteristics: async () => {
             await sleep(this.fullDiscoveryMs);
@@ -214,6 +222,7 @@ class FakeW400 {
           getService: this.supportsGetService
             ? async (uuid: string) => {
               this.getServiceCalls++;
+              if (this.slowThisConnection || this.getServiceDelayMs > 0) await sleep(this.slowThisConnection ? 500 : this.getServiceDelayMs);
               return services.find((service) => service.uuid === normalizeUuid(uuid));
             }
             : undefined,
@@ -323,7 +332,7 @@ async function main(): Promise<void> {
   ok('succeeds on the third connection attempt');
 
   await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  fake.silentConnections = 5;
+  fake.silentConnections = 6;
   await assert.rejects(connection.run(key, async () => undefined), /no nonce/);
   fake.silentConnections = 0;
   assert.equal(fake.openConnections, 0);
@@ -386,7 +395,7 @@ async function main(): Promise<void> {
   const slowLog: string[] = [];
   const slowConnection = new BonecoConnection(manager, 'peripheral-1', (...args) => slowLog.push(args.join(' ')), FAST_TIMINGS);
   await assert.rejects(slowConnection.run(key, async () => undefined), /Peripheral Not Found/);
-  assert.equal(slowLog.filter((line) => /^Connection attempt \d of 3 failed/.test(line)).length, 3, 'three attempts');
+  assert.equal(slowLog.filter((line) => /^Connection attempt \d of 6 failed/.test(line)).length, 6, 'all attempts tried');
   await slowConnection.dispose();
   fake.loginWindowMs = undefined;
   const fallbackConnection = new BonecoConnection(manager, 'peripheral-1', silent, FAST_TIMINGS);
@@ -396,7 +405,7 @@ async function main(): Promise<void> {
   fake.targetedDiscovery = true;
   fake.supportsGetService = true;
   fake.fullDiscoveryMs = 0;
-  ok('slow full discovery misses the window on all three attempts (the real-world failure); fallback works without the window');
+  ok('slow full discovery misses the window on all attempts (the real-world failure); fallback works without the window');
 
   // A fresh connection object has no cached advertisement, like after an app restart.
   fake.findFails = true;
@@ -555,6 +564,22 @@ async function main(): Promise<void> {
     assert.equal(fallbackFake.getServiceCalls, 0, 'getService not called when unsupported');
     await fallbackConnection.dispose();
     ok('getService is preferred and discoverServices is the fallback');
+  }
+
+  // Fail-fast: a login-service discovery slower than the deadline aborts and the next attempt retries.
+  {
+    const slowWarmupFake = new FakeW400();
+    slowWarmupFake.slowWarmupConnects = 2; // first two connects are slow (beyond the 300 ms deadline)
+    const slowWarmupKey = slowWarmupFake.deviceKey.toString('hex');
+    const warmupLog: string[] = [];
+    const slowWarmupConnection = new BonecoConnection(slowWarmupFake.manager(), 'peripheral-1', (...args) => warmupLog.push(args.join(' ')), FAST_TIMINGS);
+    const info = await slowWarmupConnection.run(slowWarmupKey, async (session) => session.readInfo());
+    assert.equal(info.humidity, 41, 'a later fast attempt succeeds');
+    const failedAttempts = warmupLog.filter((line) => /Connection attempt \d of 6 failed/.test(line)).length;
+    assert.equal(failedAttempts, 2, 'the two slow attempts failed fast and retried');
+    assert.ok(warmupLog.some((line) => /timed out after 300 ms/.test(line)), 'the slow attempts hit the 300 ms deadline');
+    await slowWarmupConnection.dispose();
+    ok('a slow login-service discovery fails fast and a later attempt succeeds');
   }
 
   // Two devices of the app scanning at the same moment take turns on the radio.

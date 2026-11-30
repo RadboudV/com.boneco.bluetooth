@@ -61,8 +61,15 @@ export class GattAccess {
 
   private readonly characteristics = new KnownCharacteristics();
 
-  async authCharacteristics(): Promise<AuthCharacteristics> {
-    await this.discoverService(UUIDS.serviceAppAuth);
+  /**
+   * @param timeoutMs deadline for the login-service discovery. During connect+login a short deadline is
+   * used so a slow connect (which would miss the W400's ~5 s login window anyway) fails fast and the
+   * caller can retry, instead of waiting out the full step timeout.
+   */
+  async authCharacteristics(timeoutMs?: number): Promise<AuthCharacteristics> {
+    // Fail fast with a single targeted lookup: if the first GATT request is slow, this connect has
+    // already lost the login window, so there is no point cascading to a full (equally slow) discovery.
+    await this.discoverService(UUIDS.serviceAppAuth, { timeoutMs, failFast: timeoutMs !== undefined });
     return {
       auth: this.require(UUIDS.characteristicAuth),
       authAndService: this.require(UUIDS.characteristicAuthAndService),
@@ -101,19 +108,26 @@ export class GattAccess {
   }
 
   /** Discover one service and its characteristics; falls back to a full discovery when needed. */
-  private async discoverService(serviceUuid: string): Promise<void> {
+  private async discoverService(
+    serviceUuid: string,
+    options: { timeoutMs?: number; failFast?: boolean } = {},
+  ): Promise<void> {
     const wanted = normalizeUuid(serviceUuid);
     if (this.discoveredServices.has(wanted) || this.fullDiscoveryDone) return;
+    const timeoutMs = options.timeoutMs ?? this.stepTimeoutMs;
+    const failFast = options.failFast ?? false;
     const startedAt = Date.now();
 
     // Prefer getService(uuid): a targeted single-service query. discoverServices([uuid]) is only a filter,
     // and on some Homey versions it discovers all services first and filters afterwards, which is slower.
-    let service = await this.findSingleService(wanted);
+    // In failFast mode a timeout on getService aborts the whole attempt (the warm-up is too slow), instead
+    // of falling through to discoverServices and a full discovery and paying the deadline again each time.
+    let service = await this.findSingleService(wanted, timeoutMs, failFast);
     let how = service ? 'getService' : '';
 
     if (!service && typeof this.peripheral.discoverServices === 'function') {
       const services = await this.withTimeout(
-        this.peripheral.discoverServices([wanted]), this.stepTimeoutMs, `Discovering service ${wanted}`,
+        this.peripheral.discoverServices([wanted]), timeoutMs, `Discovering service ${wanted}`,
       );
       service = services.find((candidate) => normalizeUuid(candidate.uuid) === wanted)
         ?? (services.length === 1 ? services[0] : undefined);
@@ -125,7 +139,7 @@ export class GattAccess {
       const charsStartedAt = Date.now();
       const characteristics = service.characteristics && service.characteristics.length > 0
         ? service.characteristics
-        : await this.withTimeout(service.discoverCharacteristics(), this.stepTimeoutMs, `Discovering ${wanted} characteristics`);
+        : await this.withTimeout(service.discoverCharacteristics(), timeoutMs, `Discovering ${wanted} characteristics`);
       this.remember(characteristics);
       this.discoveredServices.add(wanted);
       this.log(`Service ${wanted.slice(0, 8)} ready after ${Date.now() - startedAt} ms `
@@ -133,9 +147,12 @@ export class GattAccess {
       return;
     }
 
+    // Full discovery is reached only when the targeted methods returned fast without the service, or
+    // are absent: a targeted-method TIMEOUT already aborted above (in failFast), so the warm-up is not
+    // paid twice. On an old Homey with only full discovery, this remains the single timed attempt.
     // Neither targeted path returned the service: discover everything once (slow).
     const allServices = await this.withTimeout(
-      this.peripheral.discoverAllServicesAndCharacteristics(), this.stepTimeoutMs, 'Service discovery',
+      this.peripheral.discoverAllServicesAndCharacteristics(), timeoutMs, 'Service discovery',
     );
     for (const candidate of allServices) {
       this.remember(candidate.characteristics ?? []);
@@ -146,15 +163,18 @@ export class GattAccess {
   }
 
   /** Targeted single-service discovery via getService(uuid), when Homey offers it. */
-  private async findSingleService(wanted: string): Promise<BleServiceLike | undefined> {
+  private async findSingleService(wanted: string, timeoutMs: number, failFast: boolean): Promise<BleServiceLike | undefined> {
     if (typeof this.peripheral.getService !== 'function') return undefined;
     try {
       const service = await this.withTimeout(
-        Promise.resolve(this.peripheral.getService(wanted)), this.stepTimeoutMs, `Getting service ${wanted}`,
+        Promise.resolve(this.peripheral.getService(wanted)), timeoutMs, `Getting service ${wanted}`,
       );
       if (service && normalizeUuid(service.uuid) === wanted) return service;
       return undefined;
     } catch (error) {
+      // In failFast mode a slow getService means the connect lost the login window: abort, do not
+      // fall back (discoverServices would be just as slow). Otherwise fall through to discovery.
+      if (failFast) throw error;
       this.log(`getService(${wanted.slice(0, 8)}) failed, falling back to discovery:`,
         error instanceof Error ? error.message : String(error));
       return undefined;
