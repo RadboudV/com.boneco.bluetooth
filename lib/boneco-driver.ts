@@ -64,6 +64,13 @@ const DRIVER_NAME_BY_FAMILY: Record<DeviceFamily, string> = {
 class PairingCancelledError extends Error {}
 
 /**
+ * Thrown when the device did not advertise pairing mode in time. The window is short and only the user
+ * can re-open it (by holding the button), so this surfaces to the dialog's "Try again" instead of the
+ * app retrying on its own.
+ */
+class PairingModeTimeoutError extends Error {}
+
+/**
  * One pairing attempt sequence. Only one runs at a time in the whole app: the device accepts one
  * Bluetooth login at a time, and parallel runs on the same device (an old pairing dialog that kept
  * waiting for pairing mode, a second tap on Pair) make the device refuse the login of all of them.
@@ -360,6 +367,10 @@ export default class BonecoDriver extends Homey.Driver {
     peripheralUuid: string,
     sendStatus: (status: string, detail?: string) => void,
   ): Promise<{ deviceKeyHex: string; name: string; info: { deviceType: number; softwareVersion: string; hardwareVersion: string; serialNumber: number } }> {
+    // The retries here are for failures that happen while the device is confirmed in pairing mode (the
+    // connect/login timing coin-flip within its short window): those are worth an immediate retry. A
+    // pairing-mode timeout is different - the window closed and only the user can re-open it - so that
+    // breaks out of the loop and surfaces to the dialog's "Try again" instead of the app looping on its own.
     let lastError: unknown;
     for (let attempt = 1; attempt <= PAIRING_ATTEMPTS; attempt++) {
       run.throwIfCancelled();
@@ -392,6 +403,13 @@ export default class BonecoDriver extends Homey.Driver {
           // instead of retrying on the (stale) pairing flag Homey reports about 25 s later.
           this.log(`Pairing ${run.number}: attempt ${attempt} refused:`, errorMessage(error));
           throw new Error(this.homey.__('pair.refused_power_cycle'));
+        }
+        if (error instanceof PairingModeTimeoutError) {
+          // The device left pairing mode (it stays in it only ~30 s). Another 30 s scan would just watch a
+          // powered-off device: only the user can put it back into pairing mode. Stop and let the dialog
+          // show "Try again" so the user re-triggers it in their own time, instead of retrying on our own.
+          this.log(`Pairing ${run.number}: attempt ${attempt} timed out waiting for pairing mode; asking the user to retry`);
+          throw error;
         }
         lastError = error;
         this.log(`Pairing ${run.number}: attempt ${attempt} failed:`, errorMessage(error));
@@ -453,7 +471,7 @@ export default class BonecoDriver extends Homey.Driver {
         await new Promise((resolve) => this.homey.setTimeout(resolve, MIN_SCAN_INTERVAL_MS - scanDurationMs));
       }
     }
-    throw new Error(this.homey.__('pair.pairing_mode_timeout'));
+    throw new PairingModeTimeoutError(this.homey.__('pair.pairing_mode_timeout'));
   }
 
 }
