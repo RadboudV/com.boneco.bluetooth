@@ -124,6 +124,13 @@ can be added again without pairing mode. The W400 keeps the same key until it is
 4. Otherwise, or when that key is refused: hold the power button until the LED flashes blue (about 7 s; not 10 s,
    that resets the device), release it, and press the power button once when asked.
 
+**The first pairing is often fiddly and usually takes several attempts — this is not a defect in the app.**
+For the same timing reasons described under [Connectivity and timing](#connectivity-and-timing), the W400
+frequently refuses the very first pairing request (the login does not complete inside its short window), so
+expect to repeat the procedure a few times before it succeeds. It is the W400 and Homey's Bluetooth timing,
+not the app, that make this hard. Once a pairing has succeeded once, the app stores the device's key and adds
+it again without pairing mode, so this struggle is a one-time thing per device (until the device is reset).
+
 When the device refuses the pairing request, unplug it for 10 seconds and try again; holding the button again
 while the LED still flashes blue does not help. Pairing that receives the key but fails in the last step falls
 back to a normal login with that key. Note: `homey app run` uninstalls the app on exit, which also clears the
