@@ -122,9 +122,9 @@ that has not begun the login within roughly 5 seconds, but Homey's Bluetooth sta
 just to discover the services on a connection, so a connect sometimes misses the window and the W400 hangs
 up before the login starts. On Homey firmware 13.4.x the BLE stack became noticeably slower and flakier,
 which made this worse; it is tracked on the Homey community forum. The app works around it by discovering
-only the login service first and logging in before anything else, by retrying up to three connections per
-operation, and — most effective — by keeping the connection open with **Stay connected**, which avoids the
-race after the first successful login.
+only the login service first and logging in before anything else, by failing a slow service lookup fast and
+retrying up to six connections per operation, and — most effective — by keeping the connection open with
+**Stay connected**, which avoids the race after the first successful login.
 
 Even so, you may occasionally see the device go briefly unavailable, a "Peripheral Not Found" message, or an
 `ATT error 0x0e`; these normally clear by themselves within a poll or two. What helps in practice:
@@ -156,6 +156,12 @@ frequently refuses the very first pairing request (the login does not complete i
 expect to repeat the procedure a few times before it succeeds. It is the W400 and Homey's Bluetooth timing,
 not the app, that make this hard. Once a pairing has succeeded once, the app stores the device's key and adds
 it again without pairing mode, so this struggle is a one-time thing per device (until the device is reset).
+
+The W400 stays in pairing mode only about 30–35 seconds after the LED starts flashing blue, then it switches
+off. So hold the button only when Homey prompts for it (it first tries any saved key), and if a pairing
+attempt times out, the app re-prompts — hold the button again to re-open the window. Waiting longer than this
+is pointless, which is why the app gives up after about half a minute and asks you to retry rather than
+scanning a device that has already powered off.
 
 When the device refuses the pairing request, unplug it for 10 seconds and try again; holding the button again
 while the LED still flashes blue does not help. Pairing that receives the key but fails in the last step falls
