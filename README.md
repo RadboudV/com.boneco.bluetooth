@@ -163,6 +163,11 @@ attempt times out, the app re-prompts — hold the button again to re-open the w
 is pointless, which is why the app gives up after about half a minute and asks you to retry rather than
 scanning a device that has already powered off.
 
+To detect pairing mode, Homeys that support the `ble-advertisements` feature (Homey Pro 2023 and newer,
+Pro mini, and the Self-Hosted Server) subscribe to the device's advertisements — a push stream of live
+advertisements with the current pairing flag and signal strength, without opening a connection or repeatedly
+scanning the radio. Older Homeys fall back to short repeated scans. Both honour the same ~30 s window.
+
 When the device refuses the pairing request, unplug it for 10 seconds and try again; holding the button again
 while the LED still flashes blue does not help. Pairing that receives the key but fails in the last step falls
 back to a normal login with that key. Note: `homey app run` uninstalls the app on exit, which also clears the

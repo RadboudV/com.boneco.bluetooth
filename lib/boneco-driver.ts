@@ -41,6 +41,12 @@ interface DiscoveredDevice {
 const WAIT_FOR_PAIRING_MODE_MS = 30_000;
 const PAIRING_MODE_SCAN_MS = 3_000;
 /**
+ * Max interval between advertisement-subscription updates while waiting for pairing mode. The device
+ * advertises continuously in pairing mode, so a short rate still catches it within a second without a
+ * flood; only used on Homeys with the 'ble-advertisements' feature (otherwise the scan loop runs).
+ */
+const PAIRING_MODE_SUBSCRIPTION_RATE_MS = 1_000;
+/**
  * Homey often answers a scan at once from its cache (25 scans a second were logged); wait at least
  * this long between scans so waiting for pairing mode does not flood Homey's Bluetooth stack.
  */
@@ -422,8 +428,88 @@ export default class BonecoDriver extends Homey.Driver {
     throw lastError;
   }
 
-  /** Short repeated scans until the device advertises pairing mode. */
+  /**
+   * Wait until the device advertises pairing mode. On Homeys that support advertisement subscriptions
+   * ('ble-advertisements'), a push subscription is used: it delivers only live advertisements, so the
+   * pairing flag and RSSI are current (no stored copies) and it does not hammer the radio with scans.
+   * Everywhere else, and if the subscription cannot be started, it falls back to short repeated scans.
+   */
   private async waitForPairingMode(
+    run: PairingRun,
+    connection: BonecoConnection,
+    sendStatus: (status: string, detail?: string) => void,
+  ): Promise<void> {
+    if (this.homey.hasFeature('ble-advertisements') && connection.supportsAdvertisementSubscription()) {
+      try {
+        await this.waitForPairingModeBySubscription(run, connection, sendStatus);
+        return;
+      } catch (error) {
+        // A timeout, a cancel, or a detected pairing mode are real outcomes: pass them on unchanged.
+        if (error instanceof PairingModeTimeoutError || error instanceof PairingCancelledError) throw error;
+        // Only a failure to start/keep the subscription itself falls through to scanning.
+        this.log(`Pairing ${run.number}: advertisement subscription unavailable (${errorMessage(error)}); scanning instead`);
+      }
+    }
+    await this.waitForPairingModeByScanning(run, connection, sendStatus);
+  }
+
+  /** Push subscription: resolves on the first live advertisement that shows pairing mode. */
+  private waitForPairingModeBySubscription(
+    run: PairingRun,
+    connection: BonecoConnection,
+    sendStatus: (status: string, detail?: string) => void,
+  ): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let stop: (() => Promise<void>) | undefined;
+      let timeoutTimer: ReturnType<typeof this.homey.setTimeout>;
+      let cancelPoll: ReturnType<typeof this.homey.setInterval>;
+      const counts = { updates: 0, pairingFlag: 0 };
+
+      const finish = (error?: Error): void => {
+        if (settled) return;
+        settled = true;
+        this.homey.clearTimeout(timeoutTimer);
+        this.homey.clearInterval(cancelPoll);
+        if (stop) void stop();
+        if (error) reject(error); else resolve();
+      };
+
+      timeoutTimer = this.homey.setTimeout(() => {
+        this.log(`Pairing ${run.number}: no pairing mode via subscription after ${WAIT_FOR_PAIRING_MODE_MS / 1_000}s `
+          + `(${counts.updates} updates, pairing flag ${counts.pairingFlag}x)`);
+        finish(new PairingModeTimeoutError(this.homey.__('pair.pairing_mode_timeout')));
+      }, WAIT_FOR_PAIRING_MODE_MS);
+      // The subscription may deliver nothing if the device is off, so poll the run's cancel flag too.
+      cancelPoll = this.homey.setInterval(() => {
+        if (run.cancelled) finish(new PairingCancelledError('Pairing was stopped'));
+      }, 500);
+
+      sendStatus('waiting_for_pairing_mode');
+
+      connection.subscribeToAdvertisements((data) => {
+        counts.updates++;
+        if (data.pairingActive) counts.pairingFlag++;
+        if (run.cancelled) {
+          finish(new PairingCancelledError('Pairing was stopped'));
+          return;
+        }
+        if (data.pairingActive) {
+          this.log(`Pairing ${run.number}: pairing mode detected (advertisement subscription, rssi ${data.rssiDbm ?? '?'})`);
+          finish();
+        }
+      }, PAIRING_MODE_SUBSCRIPTION_RATE_MS).then((unsubscribe) => {
+        stop = unsubscribe;
+        // Timed out or cancelled before the subscription came up: stop it straight away.
+        if (settled) void unsubscribe();
+      }, (error) => {
+        finish(error instanceof Error ? error : new Error(String(error)));
+      });
+    });
+  }
+
+  /** Short repeated scans until the device advertises pairing mode (fallback when no subscription). */
+  private async waitForPairingModeByScanning(
     run: PairingRun,
     connection: BonecoConnection,
     sendStatus: (status: string, detail?: string) => void,

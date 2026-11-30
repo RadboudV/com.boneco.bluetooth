@@ -60,7 +60,21 @@ export interface BleAdvertisementLike {
 export interface BleManagerLike {
   discover(serviceFilter?: string[], timeout?: number): Promise<BleAdvertisementLike[]>;
   find(peripheralUuid: string, timeout?: number): Promise<BleAdvertisementLike>;
+  /**
+   * Push stream of a peripheral's advertisements, without a GATT connection. Only on Homeys with the
+   * 'ble-advertisements' feature (Homey Pro 2023+, Pro mini, Self-Hosted Server); undefined elsewhere,
+   * so callers check supportsAdvertisementSubscription() first and fall back to scanning.
+   */
+  subscribeToAdvertisements?(
+    peripheralUuid: string,
+    options: { rateLimitMs: number },
+    callback: (advertisement: BleAdvertisementLike) => void,
+  ): Promise<void>;
+  unsubscribeFromAdvertisements?(peripheralUuid: string): Promise<void>;
 }
+
+/** Parsed advertisement with its signal strength in dBm (null when Homey reports no usable RSSI). */
+export type AdvertisementUpdate = AdvertisementData & { rssiDbm: number | null };
 
 export type Logger = (...args: unknown[]) => void;
 
@@ -283,6 +297,37 @@ export class BonecoConnection {
     if (!advertisement) return undefined;
     this.noteAdvertisement(advertisement);
     return { ...parseAdvertisement(advertisement.manufacturerData), fresh: toDbm(advertisement.rssi) !== null };
+  }
+
+  /** Whether this Homey's BLE manager offers advertisement subscriptions (the 'ble-advertisements' feature). */
+  supportsAdvertisementSubscription(): boolean {
+    return typeof this.ble.subscribeToAdvertisements === 'function'
+      && typeof this.ble.unsubscribeFromAdvertisements === 'function';
+  }
+
+  /**
+   * Subscribe to this device's advertisements: push updates with the parsed state, pairing flag and
+   * signal strength, without opening a GATT connection. Returns a function that stops the subscription.
+   * Unlike scanForDevice these are always live advertisements (no stored copies), so the pairing flag and
+   * RSSI are current. Only works when supportsAdvertisementSubscription() is true; check that first and
+   * fall back to scanForDevice otherwise.
+   */
+  async subscribeToAdvertisements(onData: (data: AdvertisementUpdate) => void, rateLimitMs: number): Promise<() => Promise<void>> {
+    const { subscribeToAdvertisements, unsubscribeFromAdvertisements } = this.ble;
+    if (!subscribeToAdvertisements || !unsubscribeFromAdvertisements) {
+      throw new Error('This Homey does not support advertisement subscriptions');
+    }
+    await subscribeToAdvertisements.call(this.ble, this.peripheralUuid, { rateLimitMs }, (advertisement) => {
+      if (advertisement.uuid !== this.peripheralUuid || this.disposed) return;
+      this.noteAdvertisement(advertisement);
+      onData({ ...parseAdvertisement(advertisement.manufacturerData), rssiDbm: toDbm(advertisement.rssi) });
+    });
+    let stopped = false;
+    return async () => {
+      if (stopped) return;
+      stopped = true;
+      await unsubscribeFromAdvertisements.call(this.ble, this.peripheralUuid).catch(() => undefined);
+    };
   }
 
   /** Last signal strength from a scan, in dBm; null until a scan found the W400 with a usable value. */

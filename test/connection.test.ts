@@ -111,6 +111,23 @@ class FakeW400 {
   scans = 0;
   /** Scans return Homey's stored copy of the advertisement (rssi 0) instead of a fresh one. */
   storedScans = false;
+  /** Homey's manager offers the advertisement-subscription API (the 'ble-advertisements' feature). */
+  subscriptionSupported = false;
+  private advertisementCallback: ((advertisement: BleAdvertisementLike) => void) | undefined;
+  /** Times unsubscribeFromAdvertisements was called, for the test. */
+  advertisementUnsubscribes = 0;
+
+  /** Push one advertisement to a live subscription, as Homey would (used by the subscription test). */
+  emitAdvertisement(pairing: boolean, rssi: number | string = '-67', uuid = 'peripheral-1'): void {
+    this.advertisementCallback?.({
+      uuid,
+      address: 'aa:bb:cc:dd:ee:ff',
+      localName: 'W400',
+      rssi,
+      manufacturerData: Buffer.from([0x99, 0x02, 66, 0, 0x34, 0x12, 0xE9, 0x07, 5, 17, pairing ? 1 : 0]),
+      connect: async () => { throw new Error('a subscription advertisement is not connected directly'); },
+    });
+  }
   private connectedAt = 0;
   readonly auth = new FakeCharacteristic(UUIDS.characteristicAuth.toUpperCase());
   readonly authAndService = new FakeCharacteristic(normalizeUuid(UUIDS.characteristicAuthAndService));
@@ -247,6 +264,15 @@ class FakeW400 {
         if (this.findFails) throw new Error('Peripheral Not Found: peripheral-1');
         return advertise();
       },
+      ...(this.subscriptionSupported ? {
+        subscribeToAdvertisements: async (_uuid: string, _options: { rateLimitMs: number }, callback: (advertisement: BleAdvertisementLike) => void) => {
+          this.advertisementCallback = callback;
+        },
+        unsubscribeFromAdvertisements: async () => {
+          this.advertisementUnsubscribes++;
+          this.advertisementCallback = undefined;
+        },
+      } : {}),
     };
   }
 }
@@ -580,6 +606,41 @@ async function main(): Promise<void> {
     assert.ok(warmupLog.some((line) => /timed out after 300 ms/.test(line)), 'the slow attempts hit the 300 ms deadline');
     await slowWarmupConnection.dispose();
     ok('a slow login-service discovery fails fast and a later attempt succeeds');
+  }
+
+  // Advertisement subscription: live pairing-mode updates with RSSI, foreign devices filtered, clean stop.
+  {
+    const subFake = new FakeW400();
+    subFake.subscriptionSupported = true;
+    const subConnection = new BonecoConnection(subFake.manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    assert.equal(subConnection.supportsAdvertisementSubscription(), true, 'subscription is available when the manager offers it');
+
+    const updates: Array<{ pairingActive: boolean; rssiDbm: number | null }> = [];
+    const stop = await subConnection.subscribeToAdvertisements((data) => {
+      updates.push({ pairingActive: data.pairingActive, rssiDbm: data.rssiDbm });
+    }, 1_000);
+
+    subFake.emitAdvertisement(false, '-67');            // live, not in pairing mode
+    subFake.emitAdvertisement(true, '-67');             // live, pairing mode
+    subFake.emitAdvertisement(true, '-67', 'peripheral-2'); // another device: ignored by the wrapper
+
+    assert.equal(updates.length, 2, 'only this device\'s advertisements are delivered');
+    assert.equal(updates[0].pairingActive, false, 'pairing flag parsed (off)');
+    assert.equal(updates[1].pairingActive, true, 'pairing flag parsed (on) from the live advertisement');
+    assert.equal(updates[1].rssiDbm, -67, 'rssi parsed to dBm');
+
+    await stop();
+    assert.equal(subFake.advertisementUnsubscribes, 1, 'stop() unsubscribes');
+    await stop();
+    assert.equal(subFake.advertisementUnsubscribes, 1, 'stop() is idempotent');
+    subFake.emitAdvertisement(true, '-67');
+    assert.equal(updates.length, 2, 'no updates after the subscription is stopped');
+    await subConnection.dispose();
+
+    const noSubConnection = new BonecoConnection(new FakeW400().manager(), 'peripheral-1', silent, FAST_TIMINGS);
+    assert.equal(noSubConnection.supportsAdvertisementSubscription(), false, 'not available without the manager methods');
+    await noSubConnection.dispose();
+    ok('advertisement subscription delivers live pairing-mode updates and unsubscribes cleanly');
   }
 
   // Two devices of the app scanning at the same moment take turns on the radio.
