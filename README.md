@@ -69,9 +69,10 @@ Observed on the W400, worth knowing when reading its values:
 - **Auto mode standby:** in Auto mode, when the measured humidity is already above the target, the W400
   stops humidifying and goes into a standby (the LED blinks slowly). It still reports its values over
   Bluetooth, but the fan is idle until the humidity drops below the target again.
-- **Slow sensor updates:** the W400 refreshes its own readings slowly — temperature about once every
-  5 minutes and humidity about once every 10 minutes. Polling more often than that does not give fresher
-  numbers; the same value is returned until the device updates it.
+- **Slow sensor updates in standby:** while in that Auto-mode standby, the W400 refreshes its own readings
+  slowly — temperature about once every 5 minutes and humidity about once every 10 minutes. Polling more
+  often than that does not give fresher numbers then; the same value is returned until the device updates it.
+  While it is humidifying, the readings follow normally.
 - **Off = not measuring:** while the device is off it stops measuring and reports a stale value (seen as a
   static 25 °C / 45 %), so the app shows temperature and humidity as unknown when the device is off.
 
