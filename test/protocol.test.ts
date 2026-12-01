@@ -12,6 +12,7 @@ import {
   particleLevelFromRaw, operatingModeFromId, RESET_COUNTER_VALUE,
 } from '../lib/protocol';
 import { maskKey, loginMessageForLog } from '../lib/known-keys';
+import { widgetStateFrom } from '../lib/widget-state';
 import {
   DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
 } from '../lib/models';
@@ -357,6 +358,33 @@ test('device keys are masked in logs: first 4 characters, the rest stars', () =>
   assert.equal(loginMessageForLog('06000061ef63f773db77d2ca9552c1b179204000'), '06000061ef' + '*'.repeat(28) + '00');
   assert.equal(loginMessageForLog('0400020000000000000000000000000000000000'), '0400020000000000000000000000000000000000');
   assert.equal(loginMessageForLog('0101e1304eac240b073b806af4058384241e0000'), '0101e1304eac240b073b806af4058384241e0000');
+});
+
+test('widget: running at fan level 4 shows 4 segments, target as whole percent', () => {
+  const state = widgetStateFrom({ onoff: true, boneco_fan_level: 4, target_humidity: 0.5, measure_humidity: 45, boneco_mode: 'normal' });
+  assert.deepEqual(state, { on: true, level: 4, target: 50, humidity: 45, auto: false, standby: false });
+});
+
+test('widget: auto mode is solid; standby once humidity has reached the target', () => {
+  const below = widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: 44, boneco_mode: 'auto' });
+  assert.equal(below.auto, true);
+  assert.equal(below.standby, false);
+  const reached = widgetStateFrom({ onoff: true, boneco_fan_level: 2, target_humidity: 0.5, measure_humidity: 50, boneco_mode: 'auto' });
+  assert.equal(reached.standby, true);
+  const normalAbove = widgetStateFrom({ onoff: true, boneco_fan_level: 2, target_humidity: 0.5, measure_humidity: 60, boneco_mode: 'normal' });
+  assert.equal(normalAbove.standby, false, 'standby only exists in auto mode');
+});
+
+test('widget: off shows no segments, no humidity and no mode, but keeps the target', () => {
+  const state = widgetStateFrom({ onoff: false, boneco_fan_level: 4, target_humidity: 0.6, measure_humidity: 45, boneco_mode: 'auto' });
+  assert.deepEqual(state, { on: false, level: 0, target: 60, humidity: null, auto: false, standby: false });
+});
+
+test('widget: missing values stay unknown and the level is clamped to the dial', () => {
+  const state = widgetStateFrom({ onoff: true, boneco_fan_level: null, target_humidity: null, measure_humidity: null, boneco_mode: null });
+  assert.deepEqual(state, { on: true, level: 0, target: null, humidity: null, auto: false, standby: false });
+  assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 9, target_humidity: 0.5, measure_humidity: 40, boneco_mode: 'auto' }).level, 6);
+  assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: null, boneco_mode: 'auto' }).standby, false);
 });
 
 console.log(`\n${testCount} tests passed`);

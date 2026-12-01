@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --seg-on: var(--homey-color-blue, #1E88F0);
+      --seg-idle: #DCDDDF;
+      --led-ring: #9AA0A6;
+      --disc-top: #F7F7F8;
+      --disc-edge: #D9DADC;
+      --knob-top: #5A5C60;
+      --knob-edge: #36383B;
+      --knob-shadow: rgba(0, 0, 0, 0.18);
+    }
+    .homey-dark-mode {
+      --seg-on: #3D9BFF;
+      --seg-idle: #34383D;
+      --led-ring: #6B7077;
+      --disc-top: #3A3D42;
+      --disc-edge: #24262A;
+      --knob-top: #6A6E75;
+      --knob-edge: #4A4D53;
+      --knob-shadow: rgba(0, 0, 0, 0.6);
+    }
+    html, body { margin: 0; height: 100%; }
+    body {
+      box-sizing: border-box;
+      padding: 12px 16px 12px 12px;
+      color: var(--homey-text-color, #17181A);
+      font-family: inherit;
+      overflow: hidden;
+    }
+    .widget { display: flex; align-items: center; gap: 16px; height: 100%; min-width: 0; }
+    .widget.unavailable { opacity: 0.5; }
+    .dial { height: 100%; max-height: 128px; aspect-ratio: 1 / 1; flex: none; }
+    .seg { fill: none; stroke-width: 7px; stroke: var(--seg-idle); transition: stroke 0.3s ease; }
+    .seg.on { stroke: var(--seg-on); }
+    .led { fill: none; stroke: var(--led-ring); stroke-width: 1.2px; transition: fill 0.3s ease, stroke 0.3s ease; }
+    .led.auto { fill: var(--seg-on); stroke: var(--seg-on); }
+    .led.standby { fill: var(--seg-on); stroke: var(--seg-on); animation: breathe 3s ease-in-out infinite; }
+    @keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .disc-top { stop-color: var(--disc-top); }
+    .disc-edge { stop-color: var(--disc-edge); }
+    .knob-top { stop-color: var(--knob-top); }
+    .knob-edge { stop-color: var(--knob-edge); }
+    .knob-shadow { fill: var(--knob-shadow); }
+    .text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+    .name, .label, .target {
+      color: var(--homey-text-color-light, #5F6368);
+      font-size: var(--homey-font-size-small, 13px);
+      line-height: 18px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .value { display: flex; align-items: baseline; gap: 2px; }
+    .number { font-size: 44px; line-height: 50px; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+    .unit { font-size: 21px; line-height: 26px; font-weight: 500; }
+    .target { margin-top: 3px; font-size: var(--homey-font-size-default, 14px); line-height: 20px; }
+    .target strong { color: var(--homey-text-color, #17181A); font-weight: 600; }
+    .message { color: var(--homey-text-color-light, #5F6368); font-size: var(--homey-font-size-default, 14px); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="widget" id="widget" hidden>
+    <svg class="dial" viewBox="0 0 128 128" role="img" id="dial">
+      <defs>
+        <radialGradient id="disc" cx="50%" cy="38%" r="62%">
+          <stop offset="0%" class="disc-top"></stop>
+          <stop offset="100%" class="disc-edge"></stop>
+        </radialGradient>
+        <radialGradient id="knob" cx="50%" cy="30%" r="70%">
+          <stop offset="0%" class="knob-top"></stop>
+          <stop offset="100%" class="knob-edge"></stop>
+        </radialGradient>
+      </defs>
+      <g id="segments"></g>
+      <circle class="led" id="led" cx="64" cy="5" r="3"></circle>
+      <circle cx="64" cy="70" r="44" fill="url(#disc)"></circle>
+      <circle class="knob-shadow" cx="64" cy="72" r="28"></circle>
+      <circle cx="64" cy="70" r="27" fill="url(#knob)"></circle>
+    </svg>
+    <div class="text">
+      <div class="name" id="name"></div>
+      <div class="value"><span class="number" id="humidity">—</span><span class="unit" id="unit">%</span></div>
+      <div class="label" id="humidityLabel"></div>
+      <div class="target"><span id="targetLabel"></span> <strong id="target">—</strong><span id="status"></span></div>
+    </div>
+  </div>
+  <div class="message" id="message" hidden></div>
+
+  <script>
+    // Six segments on a ring around the knob, three left and three right of the top, as on the device.
+    // Angles in degrees clockwise from the top; the mode LED sits above the gap.
+    const STARTS = [-120, -82, -44, 10, 48, 86];
+    const SPAN = 34;
+    const point = (deg) => {
+      const rad = (deg * Math.PI) / 180;
+      return `${(64 + 52 * Math.sin(rad)).toFixed(2)} ${(68 - 52 * Math.cos(rad)).toFixed(2)}`;
+    };
+    const segments = STARTS.map((start) => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('class', 'seg');
+      path.setAttribute('d', `M ${point(start)} A 52 52 0 0 1 ${point(start + SPAN)}`);
+      document.getElementById('segments').appendChild(path);
+      return path;
+    });
+
+    function onHomeyReady(Homey) {
+      const $ = (id) => document.getElementById(id);
+      const setting = Homey.getSettings().device;
+      const deviceId = setting && setting.id;
+      let ready = false;
+
+      const finish = () => {
+        if (!ready) {
+          ready = true;
+          Homey.ready();
+        }
+      };
+
+      const showMessage = (text) => {
+        $('widget').hidden = true;
+        $('message').hidden = false;
+        $('message').textContent = text;
+      };
+
+      const render = (response) => {
+        const labels = response.labels || {};
+        if (!deviceId) return showMessage(labels.choose_device || '');
+        if (!response.found) return showMessage(labels.not_found || '');
+        const state = response.state;
+        $('message').hidden = true;
+        $('widget').hidden = false;
+        $('widget').classList.toggle('unavailable', !state.available);
+        $('name').textContent = response.name;
+        $('humidity').textContent = state.humidity === null ? '—' : String(state.humidity);
+        $('unit').hidden = state.humidity === null;
+        $('humidityLabel').textContent = labels.humidity;
+        $('targetLabel').textContent = labels.target;
+        $('target').textContent = state.target === null ? '—' : `${state.target}%`;
+        let status = '';
+        if (!state.available) status = labels.unavailable;
+        else if (!state.on) status = labels.off;
+        else if (state.standby) status = labels.standby;
+        else if (state.auto) status = labels.auto;
+        $('status').textContent = status ? ` · ${status}` : '';
+        // Light up one after the other on the way up; switch off from the outside in on the way down.
+        segments.forEach((segment, index) => {
+          const active = index < state.level;
+          segment.style.transitionDelay = `${(active ? index : segments.length - 1 - index) * 70}ms`;
+          segment.classList.toggle('on', active);
+        });
+        $('led').classList.toggle('auto', state.auto && !state.standby);
+        $('led').classList.toggle('standby', state.standby);
+        $('dial').setAttribute('aria-label', `${state.level} / ${segments.length}`);
+      };
+
+      const refresh = () => Homey.api('GET', `/?id=${encodeURIComponent(deviceId || '')}`, {})
+        .then(render)
+        .catch((error) => {
+          console.error(error);
+          showMessage(String(error && error.message ? error.message : error));
+        })
+        .finally(finish);
+
+      refresh();
+      if (deviceId) {
+        // The app announces changes as they happen; the interval is a fallback in case an event is missed.
+        Homey.on('humidifier-state', (data) => {
+          if (data && data.id === deviceId) refresh();
+        });
+        setInterval(refresh, 30000);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -32,5 +32,15 @@
     "step_known_key": "If Homey has paired this device before, it first logs in with the saved key: no pairing mode or button press needed. Only if that fails do the next steps follow.",
     "status_known_key_failed": "The saved key does not work (any more), for example after the device was reset. Continuing with normal pairing: hold the power button until the LED flashes blue (about 7 seconds), then release it.",
     "pairing_mode_timeout": "The device did not enter pairing mode in time. It stays in pairing mode only about half a minute after the LED starts flashing blue, then it switches off. Hold the power button again until the LED flashes blue (about 7 seconds, not 10) and tap Try again."
+  },
+  "widget": {
+    "humidity": "Humidity",
+    "target": "Target",
+    "off": "Off",
+    "auto": "Auto",
+    "standby": "Standby",
+    "unavailable": "Unavailable",
+    "choose_device": "Choose a BONECO humidifier in this widget's settings.",
+    "not_found": "The chosen device is no longer in Homey. Choose another one in this widget's settings."
   }
 }

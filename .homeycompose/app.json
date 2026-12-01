@@ -1,7 +1,7 @@
 {
   "id": "com.boneco.bluetooth",
   "version": "1.2.5",
-  "compatibility": ">=12.2.0",
+  "compatibility": ">=12.3.0",
   "runtime": "nodejs",
   "sdk": 3,
   "platforms": [

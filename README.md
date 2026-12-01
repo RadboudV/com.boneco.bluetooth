@@ -82,6 +82,22 @@ operating mode changed; conditions for water tank empty, mode and operating mode
 operating mode, fan level (1–6) or fan speed (fans, 1–32), and to reset the cleaning (14 days), ISS (1 year)
 and filter (1 year) reminders. On/off, target humidity and child lock use Homey's standard cards.
 
+### Dashboard widget
+
+**BONECO humidifier** (`widgets/humidifier/`) shows one W400, H300–H600 or H700 on a Homey dashboard
+(Homey Pro, Homey 12.3 or newer; widgets don't run on Homey Cloud). It is display only for now:
+
+- On the left, the device's own dial: one segment per fan level (1–6), lit in sequence as the level changes,
+  and the mode LED above it: an outline in Normal, Sleep and Baby, solid blue in Auto, slowly breathing in Auto
+  standby. Standby is derived (Auto mode with the measured humidity at or above the target), since the device
+  does not report it.
+- On the right, the device name, the measured humidity in large figures and the target humidity below it,
+  with Off, Auto or Standby after it. While the device is off the humidity shows as unknown.
+
+Choose the device in the widget's settings (the list shows this app's humidifiers by name). The widget updates
+when the app reports a change and refreshes every 30 s as a fallback. The fans have no humidity and are not
+offered.
+
 ## How it talks to the W400
 
 With **Stay connected** (device setting, on by default) the connection stays open all the time and is

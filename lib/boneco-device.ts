@@ -13,6 +13,10 @@ import {
 } from './protocol';
 import { DeviceFamily, modelForDeviceType, modelNumberForDeviceType } from './models';
 import { KNOWN_KEYS_SETTING } from './known-keys';
+import { WIDGET_CAPABILITIES, WidgetState, widgetStateFrom } from './widget-state';
+
+/** Realtime event telling the humidifier widget that a device's values changed (data: { id }). */
+export const WIDGET_STATE_EVENT = 'humidifier-state';
 
 /** Capability values the user (or a flow) can change. target_humidity is a fraction (0.30–0.70). */
 export interface RequestedChanges {
@@ -166,6 +170,9 @@ export default class BonecoDevice extends Homey.Device {
    */
   private pendingTargetHumidity?: number;
 
+  /** Pending realtime notification for the dashboard widget (several values change per poll). */
+  private widgetNotifyTimer?: NodeJS.Timeout;
+
   /** Protocol variant; overridden by each driver's device class. */
   get family(): DeviceFamily {
     return DeviceFamily.Humidifier;
@@ -191,7 +198,11 @@ export default class BonecoDevice extends Homey.Device {
     // Debounced like ha-boneco: several slider/toggle changes within a second become one write.
     this.registerMultipleCapabilityListener(
       SETABLE_CAPABILITIES.filter((capability) => this.hasCapability(capability)),
-      async (changedValues) => this.applyChanges(changedValues as RequestedChanges),
+      async (changedValues) => {
+        await this.applyChanges(changedValues as RequestedChanges);
+        // Homey stores these values itself once this listener resolves; the debounce lets that land first.
+        this.notifyWidget();
+      },
       1000,
     );
 
@@ -336,6 +347,7 @@ export default class BonecoDevice extends Homey.Device {
   private async shutDown(): Promise<void> {
     this.removed = true;
     this.clearPollTimer();
+    if (this.widgetNotifyTimer) this.homey.clearTimeout(this.widgetNotifyTimer);
     await this.connection?.dispose().catch(this.error.bind(this));
   }
 
@@ -596,6 +608,35 @@ export default class BonecoDevice extends Homey.Device {
   private async setValue(capability: string, value: unknown): Promise<void> {
     if (this.removed || !this.hasCapability(capability) || this.getCapabilityValue(capability) === value) return;
     await this.setCapabilityValue(capability, value).catch(this.error.bind(this));
+    if ((WIDGET_CAPABILITIES as readonly string[]).includes(capability)) this.notifyWidget();
+  }
+
+  /** What the humidifier dashboard widget shows for this device. */
+  widgetState(): WidgetState {
+    const value = <T>(capability: string): T | null => (
+      this.hasCapability(capability) ? (this.getCapabilityValue(capability) as T | null) ?? null : null);
+    return widgetStateFrom({
+      onoff: value<boolean>('onoff'),
+      boneco_fan_level: value<number>('boneco_fan_level'),
+      target_humidity: value<number>('target_humidity'),
+      measure_humidity: value<number>('measure_humidity'),
+      boneco_mode: value<string>('boneco_mode'),
+    });
+  }
+
+  /**
+   * Tell the dashboard widget this device changed, at most once per 300 ms: a poll updates several values
+   * in a row. The widget then fetches the new state; it also refreshes on its own as a fallback.
+   */
+  private notifyWidget(): void {
+    if (this.widgetNotifyTimer || this.removed) return;
+    this.widgetNotifyTimer = this.homey.setTimeout(() => {
+      this.widgetNotifyTimer = undefined;
+      // Read through a cast: realtime() is in the SDK but not necessarily in the app's type package.
+      const api = this.homey.api as unknown as { realtime(event: string, data: unknown): unknown };
+      Promise.resolve(api.realtime(WIDGET_STATE_EVENT, { id: this.getData().id }))
+        .catch((error: unknown) => this.error('Widget update failed:', error instanceof Error ? error.message : error));
+    }, 300);
   }
 
   private async trigger(cardId: string, tokens: Record<string, unknown> = {}): Promise<void> {

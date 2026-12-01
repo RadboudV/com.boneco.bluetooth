@@ -32,5 +32,15 @@
     "step_known_key": "Is dit apparaat al eerder met Homey gekoppeld, dan wordt eerst met de opgeslagen sleutel ingelogd: geen koppelmodus of knop nodig. Alleen als dat niet lukt, volgen de volgende stappen.",
     "status_known_key_failed": "De opgeslagen sleutel werkt niet (meer), bijvoorbeeld na een reset van het apparaat. Verder met normaal koppelen: houd de aan/uit-knop ingedrukt tot de led blauw knippert (ongeveer 7 seconden) en laat hem dan los.",
     "pairing_mode_timeout": "Het apparaat is niet op tijd in koppelmodus gegaan. Het blijft maar ongeveer een halve minuut in koppelmodus nadat de led blauw begint te knipperen en schakelt dan uit. Houd de aan/uit-knop opnieuw ingedrukt tot de led blauw knippert (ongeveer 7 seconden, niet 10) en tik op Opnieuw proberen."
+  },
+  "widget": {
+    "humidity": "Luchtvochtigheid",
+    "target": "Ingesteld",
+    "off": "Uit",
+    "auto": "Auto",
+    "standby": "Stand-by",
+    "unavailable": "Niet beschikbaar",
+    "choose_device": "Kies een BONECO-luchtbevochtiger in de instellingen van deze widget.",
+    "not_found": "Het gekozen apparaat staat niet meer in Homey. Kies een ander apparaat in de instellingen van deze widget."
   }
 }
