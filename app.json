@@ -1495,6 +1495,32 @@
       ]
     }
   ],
+  "widgets": {
+    "humidifier": {
+      "name": {
+        "en": "BONECO humidifier",
+        "nl": "BONECO luchtbevochtiger"
+      },
+      "height": 150,
+      "settings": [
+        {
+          "id": "device",
+          "type": "autocomplete",
+          "title": {
+            "en": "Device",
+            "nl": "Apparaat"
+          }
+        }
+      ],
+      "api": {
+        "getState": {
+          "method": "GET",
+          "path": "/"
+        }
+      },
+      "id": "humidifier"
+    }
+  },
   "capabilities": {
     "boneco_air_quality": {
       "type": "number",
