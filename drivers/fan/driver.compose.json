@@ -14,8 +14,7 @@
     "onoff",
     "boneco_fan_level",
     "locked",
-    "boneco_alarm_fan",
-    "measure_signal_strength"
+    "boneco_alarm_fan"
   ],
   "capabilitiesOptions": {
     "locked": {
@@ -24,16 +23,6 @@
         "nl": "Kinderslot"
       },
       "insights": false
-    },
-    "measure_signal_strength": {
-      "title": {
-        "en": "Bluetooth signal",
-        "nl": "Bluetooth-signaal"
-      },
-      "units": {
-        "en": "dBm"
-      },
-      "decimals": 0
     },
     "boneco_fan_level": {
       "title": {

@@ -4,7 +4,7 @@
  */
 
 import Homey from 'homey';
-import { AuthRejectedError, BonecoConnection, BleManagerLike, toDbm } from './connection';
+import { AuthRejectedError, BonecoConnection, BleManagerLike } from './connection';
 import {
   DRIVER_ID_BY_FAMILY, DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
 } from './models';
@@ -28,7 +28,6 @@ interface DiscoveredDevice {
   address: string;
   name: string;
   pairingActive: boolean;
-  rssi: number | null;
 }
 
 /**
@@ -181,7 +180,6 @@ export default class BonecoDriver extends Homey.Driver {
             address: advertisement.address,
             name: `BONECO ${model?.productName ?? (advertisement.localName || '?')}`,
             pairingActive: data.pairingActive,
-            rssi: toDbm(advertisement.rssi),
           };
         });
     });

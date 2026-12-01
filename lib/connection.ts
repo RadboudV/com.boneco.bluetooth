@@ -43,14 +43,13 @@ export interface BlePeripheralLike {
   getService?(serviceUuid: string): Promise<BleServiceLike | undefined> | BleServiceLike | undefined;
   disconnect(): Promise<void>;
   once?(event: 'disconnect', listener: () => void): unknown;
-  /** Signal strength in dBm (Homey reports 0 when unknown). */
-  rssi?: number | string;
 }
 
 export interface BleAdvertisementLike {
   uuid: string;
   address: string;
   localName?: string;
+  /** RSSI in dBm; Homey reports 0 for a stored copy of an older advertisement (used to tell fresh from stored). */
   rssi?: number | string;
   connectable?: boolean;
   manufacturerData?: Buffer;
@@ -74,11 +73,6 @@ export interface ConnectedSession {
   readRawInfo(): Promise<Buffer>;
   /** Versions from the standard Device Information Service; fields the W400 does not offer are left out. */
   readBluetoothModuleInfo(): Promise<BluetoothModuleInfo>;
-  /**
-   * Signal strength in dBm: measured on the open connection when Homey supports that,
-   * otherwise taken from the last advertisement. Null when unknown.
-   */
-  readSignalStrength(): Promise<number | null>;
 }
 
 export interface PairingCallbacks {
@@ -93,8 +87,6 @@ export interface ConnectionTimings {
   stepTimeoutMs: number;
   /** Timeout of the connect itself; Homey gives up on its own after about 10 s. */
   connectTimeoutMs: number;
-  /** Refresh the signal strength with a short scan when the last value is older than this. */
-  signalRefreshMs: number;
   /** Timeout of the scan that finds the W400 before connecting. */
   findTimeoutMs: number;
   /** How long to wait for the nonce after subscribing to the auth characteristic. */
@@ -124,13 +116,10 @@ const MAX_RECORDED_EVENTS = 25;
 const CONNECTION_ATTEMPTS = 6;
 /** Homey's discover() may run longer than the requested scan time. */
 const SCAN_MARGIN_MS = 15_000;
-/** After a failed signal scan, try again after this long. */
-const SIGNAL_RETRY_MS = 60_000;
 
 export const DEFAULT_TIMINGS: ConnectionTimings = {
   stepTimeoutMs: 8_000,
   connectTimeoutMs: 15_000,
-  signalRefreshMs: 5 * 60_000,
   findTimeoutMs: 10_000,
   nonceTimeoutMs: 6_000,
   loginTimeoutMs: 8_000,
@@ -291,50 +280,9 @@ export class BonecoConnection {
     return { ...parseAdvertisement(advertisement.manufacturerData), fresh: toDbm(advertisement.rssi) !== null };
   }
 
-  /** Last signal strength from a scan, in dBm; null until a scan found the W400 with a usable value. */
-  private lastSignalStrength: number | null = null;
-  private lastSignalScanAt = 0;
-
-  /**
-   * Refresh the signal strength with a short scan, at most every signalRefreshMs.
-   * Homey has no RSSI for an open connection (updateRssi is not supported, the connected
-   * peripheral reports 0), and the W400 does not advertise while connected, so this is skipped
-   * while a connection is open. The scan result also refreshes the cached advertisement.
-   */
-  refreshSignalStrength(scanMs = 3_000): Promise<number | null> {
-    if (this.disposed) return Promise.resolve(null);
-    return this.enqueue(async () => {
-      if (this.isConnected || Date.now() - this.lastSignalScanAt < this.timings.signalRefreshMs) {
-        return this.lastSignalStrength;
-      }
-      this.lastSignalScanAt = Date.now();
-      let found = false;
-      try {
-        const advertisements = await radioLock.run(
-          () => withTimeout(this.ble.discover(undefined, scanMs), scanMs + SCAN_MARGIN_MS, 'Signal scan'),
-        );
-        const advertisement = advertisements.find((candidate) => candidate.uuid === this.peripheralUuid);
-        if (advertisement) {
-          found = true;
-          this.noteAdvertisement(advertisement);
-          this.log(`Signal scan: rssi ${advertisement.rssi}`);
-        } else {
-          this.log(`Signal scan: ${this.deviceLabel} not seen`);
-        }
-      } catch (error) {
-        this.log('Signal scan failed:', errorMessage(error));
-      }
-      // Try again in a minute instead of waiting the whole refresh interval.
-      if (!found) this.lastSignalScanAt = Date.now() - this.timings.signalRefreshMs + SIGNAL_RETRY_MS;
-      return this.lastSignalStrength;
-    });
-  }
-
-  /** Remember an advertisement of this W400, and its signal strength when Homey reports one (0 = unknown). */
+  /** Remember the most recent advertisement of this W400. */
   private noteAdvertisement(advertisement: BleAdvertisementLike): void {
     this.cachedAdvertisement = advertisement;
-    const dbm = toDbm(advertisement.rssi);
-    if (dbm !== null) this.lastSignalStrength = dbm;
   }
 
   /** Manufacturer data of the most recent advertisement seen for this W400. */
@@ -590,9 +538,6 @@ export class BonecoConnection {
       },
       readInfo: async () => parseDeviceInfo(await read(characteristics.info, 'Reading the device info')),
       readName: async () => parseDeviceName(await read(characteristics.name, 'Reading the device name')),
-      // Homey has no RSSI for an open connection, the W400 does not advertise while connected, and
-      // its own report (byte 0 of fdce2348) is always -127: while connected this is the last scan value.
-      readSignalStrength: async () => this.lastSignalStrength,
       readBluetoothModuleInfo: async () => {
         const result: BluetoothModuleInfo = {};
         for (const [field, characteristic] of Object.entries(await gatt.moduleInfoCharacteristics())) {

@@ -23,7 +23,6 @@ const FAST_TIMINGS = {
   idleDisconnectMs: 150,
   retryDelayMs: 20,
   connectTimeoutMs: 300,
-  signalRefreshMs: 60_000,
 };
 
 function aesEcb(key: Buffer, block: Buffer): Buffer {
@@ -369,14 +368,6 @@ async function main(): Promise<void> {
   assert.equal(fake.connections - connectionsBeforeWrongKey, 1, 'a wrong-key answer is not retried');
   fake.wrongKeyCode = 0x01;
   ok('a "wrong key" answer (0x0c) gives up after one connection');
-
-  await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
-  const scansBefore = fake.scans;
-  assert.equal(await connection.refreshSignalStrength(10), -71);
-  assert.equal(await connection.refreshSignalStrength(10), -71);
-  assert.equal(fake.scans - scansBefore, 1, 'no second scan within the refresh interval');
-  assert.equal(await connection.run(key, async (session) => session.readSignalStrength()), -71);
-  ok('signal strength comes from a scan (find() reports rssi 0), at most once per interval');
 
   assert.equal(toDbm('-63.4'), -63);
   assert.equal(toDbm(-90), -90);

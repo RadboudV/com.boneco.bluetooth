@@ -40,7 +40,6 @@ const HUMIDIFIER_CAPABILITIES = [
   'boneco_alarm_iss',
   'boneco_alarm_fan',
   'boneco_days_until_cleaning',
-  'measure_signal_strength',
   'measure_power',
 ];
 
@@ -61,7 +60,6 @@ const SIMPLE_CLIMATE_CAPABILITIES = [
   'boneco_alarm_fan',
   'boneco_days_until_cleaning',
   'boneco_days_until_filter',
-  'measure_signal_strength',
 ];
 
 // Fan level and target humidity come first (the sliders), then the sensors; air quality and VOC
@@ -87,7 +85,6 @@ const TOP_CLIMATE_CAPABILITIES = [
   'boneco_alarm_fan',
   'boneco_days_until_cleaning',
   'boneco_days_until_filter',
-  'measure_signal_strength',
 ];
 
 /** Fans: measure_temperature is added once the fan reports a temperature. */
@@ -96,7 +93,6 @@ const AIR_FAN_CAPABILITIES = [
   'boneco_fan_level',
   'locked',
   'boneco_alarm_fan',
-  'measure_signal_strength',
 ];
 
 export const CAPABILITIES_BY_FAMILY: Record<DeviceFamily, string[]> = {
@@ -124,7 +120,8 @@ const DEFAULT_LABEL_BY_FAMILY: Record<DeviceFamily, string> = {
 };
 
 /** Capabilities of earlier versions that are removed on start-up. */
-const OBSOLETE_CAPABILITIES = ['boneco_target_humidity'];
+/** Removed from the app: dropped from existing devices on start. measure_signal_strength: Homey gives no usable RSSI. */
+const OBSOLETE_CAPABILITIES = ['boneco_target_humidity', 'measure_signal_strength'];
 
 /** Consecutive failed polls (15 s apart) before the device is shown as unavailable: about 1 minute. */
 const FAILURES_BEFORE_UNAVAILABLE = 5;
@@ -369,7 +366,6 @@ export default class BonecoDevice extends Homey.Device {
   private async poll(): Promise<void> {
     if (this.stopped) return;
     try {
-      await this.connection.refreshSignalStrength();
       await this.withDevice(async () => undefined);
       this.schedulePoll();
     } catch {
@@ -392,7 +388,6 @@ export default class BonecoDevice extends Homey.Device {
           this.log(`state=${rawState.toString('hex')} info=${rawInfo.toString('hex')}`);
         }
         await this.updateFromDevice(new DeviceState(rawState, this.family), await session.readInfo());
-        await this.setValue('measure_signal_strength', await session.readSignalStrength());
         if (!this.moduleInfoRead) {
           await this.updateModuleInfoSettings(await session.readBluetoothModuleInfo());
           this.moduleInfoRead = true;
