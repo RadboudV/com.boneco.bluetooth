@@ -1,7 +1,7 @@
 # BONECO Bluetooth for Homey (com.boneco.bluetooth)
 
 Homey Pro app that controls **BONECO devices (non-SMART editions)** over Bluetooth Low Energy.
-The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by this app.
+The BONECO SMART (WiFi/Tuya) uses a different protocol and is not supported by this app.
 
 ## Drivers
 
