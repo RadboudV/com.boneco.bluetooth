@@ -1,9 +1,5 @@
 # BONECO Bluetooth for Homey (com.boneco.bluetooth)
 
-App id `com.boneco.bluetooth` (until version 1.1.1 the app was `nl.boneco.test`). Homey treats a new app id as
-a different app: devices added with `nl.boneco.test` must be added again with this app, and flows that use them
-must be updated. Uninstall `nl.boneco.test` afterwards so both apps don't connect to the same device.
-
 Homey Pro app that controls **BONECO devices (non-SMART editions)** over Bluetooth Low Energy.
 The W400 SMART (WiFi/Tuya) uses a different protocol and is not supported by this app.
 
@@ -45,6 +41,9 @@ switching it off for some of them.
 
 ## What it does
 
+The table below is the W400; the shared device logic is in `lib/boneco-device.ts` and `lib/boneco-driver.ts`,
+the model list in `lib/models.ts`. The pair and repair views are identical copies in each driver folder.
+
 | Capability | Source |
 |---|---|
 | On/off | device state byte 1, bit 3 |
@@ -82,9 +81,6 @@ operating mode changed; conditions for water tank empty, mode and operating mode
 operating mode, fan level (1–6) or fan speed (fans, 1–32), and to reset the cleaning (14 days), ISS (1 year)
 and filter (1 year) reminders. On/off, target humidity and child lock use Homey's standard cards.
 
-The table above is the W400; the shared device logic is in `lib/boneco-device.ts` and `lib/boneco-driver.ts`,
-the model list in `lib/models.ts`. The pair and repair views are identical copies in each driver folder.
-
 ## How it talks to the W400
 
 With **Stay connected** (device setting, on by default) the connection stays open all the time and is
@@ -94,19 +90,18 @@ connect. Without it:
 Each poll (default every 60 s) and each change runs on an authenticated connection. The connection stays
 open for 15 s after the last operation, so a burst of changes needs only one connect + login, and then
 disconnects: the W400 accepts one Bluetooth connection at a time, so between polls the BONECO phone app
-still works. Every Bluetooth step has its own timeout, a connection that gets no login nonce is retried
-once, and a change that takes longer than 7 s continues in the background (Homey's own limit is 10 s).
-
-The W400 drops a connection that has not started the login within about 5 s, while a full service discovery
-takes Homey 3.7–6 s, even for a single service. The app therefore discovers only the login service first,
-logs in, and discovers the data service (and, once, the Device Information Service) afterwards; it tries
-up to 3 connections per operation. Characteristics cannot be reused across connections on Homey.
-**Stay connected** avoids the race entirely after the first successful login.
+still works. Every Bluetooth step has its own timeout, a failed connection is retried (up to 6 connections
+per operation, see [Connectivity and timing](#connectivity-and-timing)), and a change that takes longer than
+7 s continues in the background (Homey's own limit is 10 s). Characteristics cannot be reused across
+connections on Homey, so each connection discovers them again.
 
 Authentication is BONECO's AES-128 challenge/response:
 
 1. The W400 sends a 20-byte nonce on characteristic `fdce2347`.
 2. With a stored key, Homey answers `03 01 <AES(key, nonce[2..16] + 01)> 00 00`; the W400 replies `04 01 02`.
+   A refusal is `04 00 <code>`: `01` is the generic refusal, which is retried once on a new connection because
+   it also appears as a one-off glitch with the right key; `0c` means the key is wrong (for example a key from
+   before a reset) and is not retried.
 3. When pairing (no key yet), Homey answers with the fixed level-0 key, the user presses the power button,
    the W400 confirms on `fdce2348`, and after a `05 00…` request it sends its 16-byte key (`06 00 00 <key>`).
 
@@ -146,7 +141,7 @@ the quickest way to see what a given failure was.
 2. Add device → BONECO (non-SMART) → choose the driver for your model → select the device and tap **Pair**.
 3. If Homey has a key for this device (an earlier pairing, a deleted device, or a pairing that received the key
    but failed afterwards), it logs in with that key: no pairing mode or button press needed.
-4. Otherwise, or when that key is refused: hold the power button until the LED flashes blue (about 7 s; not 10 s,
+4. Otherwise, or when that key is refused (after a reset the device has a new key): hold the power button until the LED flashes blue (about 7 s; not 10 s,
    that resets the device), release it, and press the power button once when asked.
 
 **The first pairing is often fiddly and usually takes several attempts — this is not a defect in the app.**
@@ -157,10 +152,11 @@ not the app, that make this hard. Once a pairing has succeeded once, the app sto
 it again without pairing mode, so this struggle is a one-time thing per device (until the device is reset).
 
 The W400 stays in pairing mode only about 30–35 seconds after the LED starts flashing blue, then it switches
-off. So hold the button only when Homey prompts for it (it first tries any saved key), and if a pairing
-attempt times out, the app re-prompts — hold the button again to re-open the window. Waiting longer than this
-is pointless, which is why the app gives up after about half a minute and asks you to retry rather than
-scanning a device that has already powered off.
+off. So hold the button only when Homey prompts for it (it first tries any saved key). If pairing mode is not
+seen within about half a minute, the app stops and shows **Try again** instead of retrying on its own: hold
+the power button until the LED flashes blue again, then tap **Try again**. The saved key is tried only once
+per pairing dialog, so a retry goes straight to the button prompt, and a key the device answers with "wrong
+key" is dropped at once.
 
 When the device refuses the pairing request, unplug it for 10 seconds and try again; holding the button again
 while the LED still flashes blue does not help. Pairing that receives the key but fails in the last step falls
