@@ -30,7 +30,7 @@
     "large": "/assets/images/large.png"
   },
   "author": {
-    "name": "RadboudV"
+    "name": "Radboud Verberne"
   },
   "source": "https://github.com/RadboudV/com.boneco.bluetooth",
   "bugs": {
@@ -39,7 +39,7 @@
   "contributors": {
     "developers": [
       {
-        "name": "RadboudV"
+        "name": "Radboud Verberne"
       },
       {
         "name": "DeKaN (pyboneco and ha-boneco, MIT licence: BONECO Bluetooth protocol)"
