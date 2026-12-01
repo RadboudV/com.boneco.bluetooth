@@ -247,6 +247,12 @@ export class AuthSession {
   nonceCount = 0;
   /** Number of times an already received nonce was delivered again. */
   duplicateNonceCount = 0;
+  /**
+   * Code in byte 2 of the device's last refusal (04 xx code), or null. 0x0c means the key is wrong
+   * (for example a key from before a reset); 0x01 is the generic refusal, also seen as a one-off glitch
+   * with the right key; 0x0a is a refused pairing request.
+   */
+  refusalCode: number | null = null;
   private stateListener?: (state: AuthState) => void;
 
   constructor(deviceKeyHex = '') {
@@ -293,6 +299,7 @@ export class AuthSession {
         this.currentAuthLevel = data[1];
         this.setState(this.currentAuthLevel > 0 ? AuthState.AuthSuccess : AuthState.ConfirmWaiting);
       } else {
+        this.refusalCode = data[2];
         this.nonce = Buffer.alloc(0);
         this.setState(AuthState.AuthError);
       }

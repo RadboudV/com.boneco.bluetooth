@@ -152,6 +152,12 @@ export class TimeoutError extends Error {}
 /** The W400 answered, but refused the login or pairing; retrying will not help. */
 export class AuthRejectedError extends Error {}
 
+/** Refusal code 0x0c in the device's answer (04 00 0c): the key itself is wrong. */
+export const WRONG_KEY_REFUSAL = 0x0c;
+
+/** The W400 refused the login with "wrong key" (04 00 0c): retrying with the same key never helps. */
+export class WrongKeyError extends AuthRejectedError {}
+
 /** Reject when the promise does not settle in time (the underlying call is left to finish on its own). */
 /**
  * A Homey Bluetooth call failed (for example "Operation failed with ATT error: 0x0e").
@@ -504,7 +510,9 @@ export class BonecoConnection {
       } catch (error) {
         lastError = error;
         // A refused login is retried once on a new connection: the same key works on most attempts,
-        // so a single refusal is usually a glitch in the login exchange, not a wrong key.
+        // so a single refusal is usually a glitch in the login exchange, not a wrong key. An explicit
+        // "wrong key" answer (04 00 0c) is final at once: the same key will be refused again.
+        if (error instanceof WrongKeyError) throw error;
         if (error instanceof AuthRejectedError && attempt >= 2) throw error;
         // After a Bluetooth error (ATT/GATT) the next attempt starts with a fresh scan; after a missing
         // nonce the cached advertisement is kept (the W400 was found, it just did not answer).
@@ -667,9 +675,13 @@ export class BonecoConnection {
         this.log('Auth state', AuthState[state]);
         switch (state) {
           case AuthState.AuthError:
-            throw new AuthRejectedError(pairingCallbacks
-              ? `The ${this.deviceLabel} refused pairing. Is it in pairing mode (LED flashing blue)?`
-              : `The ${this.deviceLabel} refused the login (${describeNonces(authSession)})`);
+            if (pairingCallbacks) {
+              throw new AuthRejectedError(`The ${this.deviceLabel} refused pairing. Is it in pairing mode (LED flashing blue)?`);
+            }
+            if (authSession.refusalCode === WRONG_KEY_REFUSAL) {
+              throw new WrongKeyError(`The ${this.deviceLabel} refused the login: wrong key (code 0x0c)`);
+            }
+            throw new AuthRejectedError(`The ${this.deviceLabel} refused the login (${describeNonces(authSession)})`);
           case AuthState.GotNonce:
             if (!pairingCallbacks) throw new AuthRejectedError(`The ${this.deviceLabel} asked for pairing; repair the device`);
             await withTimeout(characteristics.authAndService.subscribeToNotifications(

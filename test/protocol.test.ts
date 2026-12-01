@@ -117,6 +117,7 @@ test('auth: rejected response gives AuthError', () => {
   session.handleAuthNotification(nonce);
   session.handleAuthNotification(Buffer.from([0x04, 0x00, 0x01]));
   assert.equal(session.state, AuthState.AuthError);
+  assert.equal(session.refusalCode, 0x01);
   assert.throws(() => session.challengeResponse(1), /No nonce/);
 });
 

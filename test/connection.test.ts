@@ -6,7 +6,7 @@
 import assert from 'assert/strict';
 import crypto from 'crypto';
 import {
-  AuthRejectedError, BluetoothStepError, BonecoConnection, toDbm, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
+  AuthRejectedError, WrongKeyError, BluetoothStepError, BonecoConnection, toDbm, BleAdvertisementLike, BleCharacteristicLike, BleManagerLike,
   BleServiceLike, TimeoutError,
 } from '../lib/connection';
 import { DeviceState, UUIDS, normalizeUuid } from '../lib/protocol';
@@ -84,6 +84,8 @@ class FakeW400 {
   disconnects = 0;
   /** The next N logins are refused although the key is right (the irregular refusals seen on hardware). */
   refusedLogins = 0;
+  /** Code the device answers a wrong key with: 0x01 (generic refusal) or 0x0c ("wrong key", seen on hardware). */
+  wrongKeyCode = 0x01;
   /** Send a second nonce right after the first, like a W400 restarting the login. */
   doubleNonce = false;
   /** Deliver the same nonce twice, like Homey handing over one notification more than once. */
@@ -183,7 +185,8 @@ class FakeW400 {
         this.refusedLogins--;
         valid = false;
       }
-      this.auth.notify(Buffer.from([0x04, valid ? 0x01 : 0x00, valid ? 0x02 : 0x01]));
+      const keyIsWrong = !data.subarray(2, 18).equals(this.expected(1, this.deviceKey));
+      this.auth.notify(Buffer.from([0x04, valid ? 0x01 : 0x00, valid ? 0x02 : (keyIsWrong ? this.wrongKeyCode : 0x01)]));
     }
   }
 
@@ -358,6 +361,14 @@ async function main(): Promise<void> {
 
   await assert.rejects(connection.run('00'.repeat(16), async () => undefined), AuthRejectedError);
   ok('wrong key is rejected without retry');
+
+  // An explicit "wrong key" answer (04 00 0c) is final after one connection; no second login attempt.
+  fake.wrongKeyCode = 0x0c;
+  const connectionsBeforeWrongKey = fake.connections;
+  await assert.rejects(connection.run('00'.repeat(16), async () => undefined), WrongKeyError);
+  assert.equal(fake.connections - connectionsBeforeWrongKey, 1, 'a wrong-key answer is not retried');
+  fake.wrongKeyCode = 0x01;
+  ok('a "wrong key" answer (0x0c) gives up after one connection');
 
   await sleep(FAST_TIMINGS.idleDisconnectMs + 100);
   const scansBefore = fake.scans;
