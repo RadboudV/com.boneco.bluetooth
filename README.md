@@ -114,11 +114,10 @@ can be added again without pairing mode. The W400 keeps the same key until it is
 Bluetooth to the W400 is not always reliable, and most of the trouble is timing. The W400 drops a connection
 that has not begun the login within roughly 5 seconds, but Homey's Bluetooth stack can take 3.7–6 seconds
 just to discover the services on a connection, so a connect sometimes misses the window and the W400 hangs
-up before the login starts. On Homey firmware 13.4.x the BLE stack became noticeably slower and flakier,
-which made this worse; it is tracked on the Homey community forum. The app works around it by discovering
-only the login service first and logging in before anything else, by failing a slow service lookup fast and
-retrying up to six connections per operation, and — most effective — by keeping the connection open with
-**Stay connected**, which avoids the race after the first successful login.
+up before the login starts. The app works around it by discovering only the login service first and
+logging in before anything else, by failing a slow service lookup fast and retrying up to six connections
+per operation, and — most effective — by keeping the connection open with **Stay connected**, which avoids
+the race after the first successful login.
 
 Even so, you may occasionally see the device go briefly unavailable, a "Peripheral Not Found" message, or an
 `ATT error 0x0e`; these normally clear by themselves within a poll or two. What helps in practice:
