@@ -1017,7 +1017,8 @@
         "boneco_alarm_iss",
         "boneco_alarm_fan",
         "boneco_days_until_cleaning",
-        "boneco_days_until_filter"
+        "boneco_days_until_filter",
+        "measure_power"
       ],
       "capabilitiesOptions": {
         "target_humidity": {
@@ -1033,6 +1034,11 @@
             "nl": "Kinderslot"
           },
           "insights": false
+        },
+        "measure_power": {
+          "approximated": true,
+          "uiComponent": null,
+          "insights": true
         }
       },
       "images": {

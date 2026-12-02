@@ -85,6 +85,7 @@ const TOP_CLIMATE_CAPABILITIES = [
   'boneco_alarm_fan',
   'boneco_days_until_cleaning',
   'boneco_days_until_filter',
+  'measure_power',
 ];
 
 /** Fans: measure_temperature is added once the fan reports a temperature. */
@@ -103,12 +104,16 @@ export const CAPABILITIES_BY_FAMILY: Record<DeviceFamily, string[]> = {
 };
 
 /**
- * Approximate power use in watts from the type label, per family: index 0 = standby (off),
- * index 1-6 = fan level. Only the W400 label is known (24 V DC: standby 0.6 W, level 1 2.7 W ...
- * level 6 11.5 W); other families get no measure_power.
+ * Approximate power use in watts, per family: index 0 = standby (off), index 1-6 = fan level.
+ * - W400: all values from the type label (24 V DC).
+ * - H700: the manual gives standby < 0.5 W, level 1 2.6 W and level 6 26.5 W; levels 2-5 are
+ *   estimated with a constant factor per level (x1.59), the curve that matches the W400's measured
+ *   label within about 0.2 W. Standby uses the 0.5 W upper bound.
+ * Other families get no measure_power.
  */
 const POWER_BY_FAN_LEVEL: Partial<Record<DeviceFamily, number[]>> = {
   [DeviceFamily.Humidifier]: [0.6, 2.7, 3.4, 4.6, 6.2, 8.6, 11.5],
+  [DeviceFamily.TopClimate]: [0.5, 2.6, 4.1, 6.6, 10.5, 16.7, 26.5],
 };
 
 /** Name used in messages when the exact model is not known yet. */
