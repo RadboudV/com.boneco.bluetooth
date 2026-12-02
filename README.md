@@ -33,7 +33,10 @@ switching it off for some of them.
 - **H700**: as above, all modes in every operating mode, plus air quality level 1–5 (device info bytes 4–5,
   pyboneco thresholds), VOC (bytes 6–7, 65535 = none), front cover and change-water alarms. Its reminders are
   operating-time counters in minutes; days left = period − counter, and a reset writes `FF FF FF FF` as
-  pyboneco does. Other writes send the counters back unchanged.
+  pyboneco does. Other writes send the counters back unchanged. Approximated power (`measure_power`, as on
+  the W400): the manual gives standby < 0.5 W, level 1 2.6 W and level 6 26.5 W; levels 2–5 are estimated at
+  4.1 / 6.6 / 10.5 / 16.7 W (a constant factor per level, the curve that fits the W400's label), standby as
+  0.5 W.
 - **Fans**: byte 0 is the speed 1–32; no humidity, modes or water tank. The temperature is added when the fan
   reports one.
 - All: minimum and maximum LED brightness (state bytes 18–19, 0–100 %) as device settings, written when
