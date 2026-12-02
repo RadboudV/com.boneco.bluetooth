@@ -108,16 +108,24 @@ export const CAPABILITIES_BY_FAMILY: Record<DeviceFamily, string[]> = {
 };
 
 /**
- * Approximate power use in watts, per family: index 0 = standby (off), index 1-6 = fan level.
+ * Approximate power use in watts, per model (product id): index 0 = standby (off), index 1-6 = fan level.
  * - W400: all values from the type label (24 V DC).
- * - H700: the manual gives standby < 0.5 W, level 1 2.6 W and level 6 26.5 W; levels 2-5 are
- *   estimated with a constant factor per level (x1.59), the curve that matches the W400's measured
- *   label within about 0.2 W. Standby uses the 0.5 W upper bound.
- * Other families get no measure_power.
+ * - H700: the manual gives standby < 0.5 W, level 1 2.6 W and level 6 26.5 W.
+ * - H320: the manual gives standby 0.5 W, level 1 5.0 W and level 6 11.0 W.
+ * For the H700 and H320, levels 2-5 are estimated with a constant factor per level (H700 x1.59,
+ * H320 x1.17): the curve that, fitted to the W400's levels 1 and 6, matches its measured label within
+ * about 0.2 W. The H700's standby uses the 0.5 W upper bound. Models not listed get no measure_power.
  */
-const POWER_BY_FAN_LEVEL: Partial<Record<DeviceFamily, number[]>> = {
-  [DeviceFamily.Humidifier]: [0.6, 2.7, 3.4, 4.6, 6.2, 8.6, 11.5],
-  [DeviceFamily.TopClimate]: [0.5, 2.6, 4.1, 6.6, 10.5, 16.7, 26.5],
+const POWER_BY_MODEL: Record<string, number[]> = {
+  W400: [0.6, 2.7, 3.4, 4.6, 6.2, 8.6, 11.5],
+  H700: [0.5, 2.6, 4.1, 6.6, 10.5, 16.7, 26.5],
+  H320: [0.5, 5.0, 5.9, 6.9, 8.0, 9.4, 11.0],
+};
+
+/** Model assumed for the power table before the device has reported its type (one-model drivers only). */
+const POWER_MODEL_BY_FAMILY: Partial<Record<DeviceFamily, string>> = {
+  [DeviceFamily.Humidifier]: 'W400',
+  [DeviceFamily.TopClimate]: 'H700',
 };
 
 /** Name used in messages when the exact model is not known yet. */
@@ -524,7 +532,12 @@ export default class BonecoDevice extends Homey.Device {
     await this.setValue('locked', state.locked);
     await this.setValue('boneco_fan_level', state.fanLevel >= 1 ? state.fanLevel : null);
     await this.setValue('boneco_alarm_fan', info.fanError);
-    await this.setValue('measure_power', this.approximatePower(state));
+    const power = this.approximatePower(state);
+    // Drivers with several models (H300-H600) get the capability only once the model is known to have a table.
+    if (power !== null && !this.hasCapability('measure_power')) {
+      await this.addCapability('measure_power').catch(this.error.bind(this));
+    }
+    await this.setValue('measure_power', power);
 
     if (state.isAirFan) {
       // Fans: the temperature capability is only added when the fan reports one.
@@ -586,11 +599,14 @@ export default class BonecoDevice extends Homey.Device {
   }
 
   /**
-   * Power from the type label: standby when off, otherwise the value for the current fan level
-   * (level 1 while the device has not reported a level yet). Null when the family has no table.
+   * Power from the manual or type label: standby when off, otherwise the value for the current fan level
+   * (level 1 while the device has not reported a level yet). Null when the model has no table.
    */
   private approximatePower(state: DeviceState): number | null {
-    const table = POWER_BY_FAN_LEVEL[this.family];
+    const deviceType = this.getStoreValue('deviceType');
+    const productId = (typeof deviceType === 'number' ? modelForDeviceType(deviceType)?.productId : undefined)
+      ?? POWER_MODEL_BY_FAMILY[this.family];
+    const table = productId ? POWER_BY_MODEL[productId] : undefined;
     if (!table) return null;
     if (!state.enabled) return table[0];
     const level = Math.max(1, Math.min(state.fanLevel, table.length - 1));

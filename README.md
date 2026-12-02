@@ -29,7 +29,9 @@ switching it off for some of them.
 
 - **H300–H600**: operating mode Humidify / Purify / Humidify + purify (byte 0 bits 0–1). In Purify only
   Normal mode is offered; switching to Purify sets Normal. Filter reminder (bytes 4–7, 1 year) and
-  filter alarm (byte 3 bit 4).
+  filter alarm (byte 3 bit 4). The H320 also gets approximated power (`measure_power`, added once the device
+  has reported its model): the manual gives standby 0.5 W, level 1 5.0 W and level 6 11.0 W; levels 2–5 are
+  estimated at 5.9 / 6.9 / 8.0 / 9.4 W, the same way as the H700. The other models have no power data yet.
 - **H700**: as above, all modes in every operating mode, plus air quality level 1–5 (device info bytes 4–5,
   pyboneco thresholds), VOC (bytes 6–7, 65535 = none), front cover and change-water alarms. Its reminders are
   operating-time counters in minutes; days left = period − counter, and a reset writes `FF FF FF FF` as

@@ -42,6 +42,11 @@
         "nl": "Kinderslot"
       },
       "insights": false
+    },
+    "measure_power": {
+      "approximated": true,
+      "uiComponent": null,
+      "insights": true
     }
   },
   "images": {
