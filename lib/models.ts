@@ -9,11 +9,11 @@
 export enum DeviceFamily {
   /** W400: humidifier only, modes Normal/Auto/Baby/Sleep. */
   Humidifier = 'humidifier',
-  /** H300, H320, H400, H500, H600: humidifier, purifier or both; filter reminder. */
+  /** H300, H320, H400 (and the internal-only H500, H600): humidifier, purifier or both; filter reminder. */
   SimpleClimate = 'simple_climate',
   /** H700: as SimpleClimate plus particle and VOC sensors; reminders are operating-time counters. */
   TopClimate = 'top_climate',
-  /** F225, F235, X500: fans with 32 speeds, no humidity. */
+  /** F225, F235 (and the internal-only X500): fans with 32 speeds, no humidity. */
   AirFan = 'air_fan',
 }
 
@@ -25,15 +25,20 @@ export interface BonecoModel {
   /** Name the device advertises over Bluetooth, for example "H700 US". */
   productName: string;
   family: DeviceFamily;
+  /**
+   * Known only from pyboneco's list (which looks taken from the BONECO app), not confirmed as a product:
+   * recognised when a device reports this type, but not named in driver names or used for a shared type.
+   */
+  internal?: true;
 }
 
 export const SUPPORTED_MODELS: BonecoModel[] = [
   { deviceType: 1, productId: 'H300', productName: 'H300', family: DeviceFamily.SimpleClimate },
   { deviceType: 2, productId: 'W400', productName: 'W400', family: DeviceFamily.Humidifier },
   { deviceType: 3, productId: 'H400', productName: 'H400', family: DeviceFamily.SimpleClimate },
-  { deviceType: 3, productId: 'H500', productName: 'H500', family: DeviceFamily.SimpleClimate },
-  { deviceType: 5, productId: 'X500', productName: 'X500', family: DeviceFamily.AirFan },
-  { deviceType: 6, productId: 'H600', productName: 'H600', family: DeviceFamily.SimpleClimate },
+  { deviceType: 3, productId: 'H500', productName: 'H500', family: DeviceFamily.SimpleClimate, internal: true },
+  { deviceType: 5, productId: 'X500', productName: 'X500', family: DeviceFamily.AirFan, internal: true },
+  { deviceType: 6, productId: 'H600', productName: 'H600', family: DeviceFamily.SimpleClimate, internal: true },
   { deviceType: 7, productId: 'H300', productName: 'H300 CN', family: DeviceFamily.SimpleClimate },
   { deviceType: 8, productId: 'W400', productName: 'W400 CN', family: DeviceFamily.Humidifier },
   { deviceType: 9, productId: 'H400', productName: 'H400 CN', family: DeviceFamily.SimpleClimate },
@@ -74,8 +79,14 @@ export function productIdsForDeviceType(deviceType: number): string[] {
     .map((model) => model.productId))];
 }
 
-/** "H400/H500" for type 3, otherwise the model number; used in device names. */
+/**
+ * Model number shown to the user (device names, the model setting): the confirmed models for this type,
+ * so "H400" for type 3 (also the internal H500). A type that only an internal model reports (H600, X500)
+ * still shows that model's number, since that is what the device itself reported.
+ */
 export function modelNumberForDeviceType(deviceType: number): string | undefined {
-  const productIds = productIdsForDeviceType(deviceType);
+  const models = SUPPORTED_MODELS.filter((model) => model.deviceType === deviceType);
+  const confirmed = models.filter((model) => !model.internal);
+  const productIds = [...new Set((confirmed.length > 0 ? confirmed : models).map((model) => model.productId))];
   return productIds.length > 0 ? productIds.join('/') : undefined;
 }

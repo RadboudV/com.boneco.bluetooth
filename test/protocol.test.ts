@@ -246,7 +246,8 @@ function stateBytes(overrides: Record<number, number> = {}): Buffer {
 test('models: device types and advertised names map to the right family', () => {
   assert.equal(modelForDeviceType(2)?.family, DeviceFamily.Humidifier);
   assert.equal(modelForDeviceType(3)?.productId, 'H400');
-  assert.equal(modelNumberForDeviceType(3), 'H400/H500');
+  assert.equal(modelNumberForDeviceType(3), 'H400', 'the internal H500 is not named');
+  assert.equal(modelNumberForDeviceType(6), 'H600', 'a type only an internal model reports keeps its number');
   assert.equal(modelNumberForDeviceType(14), 'H700');
   assert.equal(modelForDeviceType(15)?.family, DeviceFamily.SimpleClimate);
   assert.equal(modelForDeviceType(13)?.family, DeviceFamily.TopClimate);

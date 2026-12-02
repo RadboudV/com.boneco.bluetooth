@@ -8,11 +8,19 @@ The BONECO SMART (WiFi/Tuya) uses a different protocol and is not supported by t
 | Driver | Models | Status |
 |---|---|---|
 | `w400` — W400 air washer | W400, W400 CN | tested |
-| `climate` — H300 / H320 / H400 / H500 / H600 hybrid | H300, H400, H500, H600, H320 | untested, protocol from pyboneco |
+| `climate` — H300 / H320 / H400 hybrid | H300, H320, H400 | untested, protocol from pyboneco |
 | `h700` — H700 hybrid | H700, H700 US | untested, protocol from pyboneco |
-| `fan` — F225 / F235 / X500 | F225, F235, X500 | **experimental** |
+| `fan` — F225 / F235 | F225, F235 | **experimental** |
 
 The device-type number each model reports (byte 0 of the device info) is in `lib/models.ts`.
+
+**Internal-only models.** pyboneco's model list, which `lib/models.ts` follows, also has an H500 (device type 3,
+shared with the H400), an H600 (type 6) and an X500 fan (type 5). It looks taken from the BONECO app's own
+table, but none of the three is on BONECO's manual download page or otherwise documented (pyboneco itself notes
+it cannot find the X500), so they are not named anywhere users see: not in driver names, flow hints or the
+store text, and a type-3 device is named "H400". They stay in the list (marked `internal`), so a device that
+does report type 5 or 6 is still recognised and named by what it reports, and the advertised name still tells
+an H500 from an H400 for power data.
 
 The pairing list of each driver shows the devices whose Bluetooth name matches one of its models (and devices
 with an unknown name); after pairing the device type is checked and a model of another driver is refused
@@ -27,16 +35,15 @@ switching it off for some of them.
 
 ### Differences per family (pyboneco)
 
-- **H300–H600**: operating mode Humidify / Purify / Humidify + purify (byte 0 bits 0–1). In Purify only
+- **H300, H320, H400**: operating mode Humidify / Purify / Humidify + purify (byte 0 bits 0–1). In Purify only
   Normal mode is offered; switching to Purify sets Normal. Filter reminder (bytes 4–7, 1 year) and
   filter alarm (byte 3 bit 4). The H300, H320 and H400 also get approximated power (`measure_power`, added
   once the device has reported its model), levels 2–5 estimated the same way as the H700:
   - H300: standby 0.04 W, level 1 4.2 W, level 6 11.6 W (manual); levels 2–5 5.1 / 6.3 / 7.7 / 9.5 W.
   - H400: the manual gives only 4.2–11.6 W, the H300's figures, so it uses the H300's values, standby included.
-    The H400 and H500 report the same device type, so the H400 is recognised by its advertised name, stored
-    when it is added; an H400 added before this version gets power after it is added again.
+    The H400 shares its device type with the internal-only H500, so the H400 is recognised by its advertised
+    name, stored when it is added; an H400 added before this version gets power after it is added again.
   - H320: standby 0.5 W, level 1 5.0 W, level 6 11.0 W (manual); levels 2–5 5.9 / 6.9 / 8.0 / 9.4 W.
-  - H500 and H600: no power data yet.
 - **H700**: as above, all modes in every operating mode, plus air quality level 1–5 (device info bytes 4–5,
   pyboneco thresholds), VOC (bytes 6–7, 65535 = none), front cover and change-water alarms. Its reminders are
   operating-time counters in minutes; days left = period − counter, and a reset writes `FF FF FF FF` as
@@ -94,7 +101,7 @@ and filter (1 year) reminders. On/off, target humidity and child lock use Homey'
 
 ### Dashboard widget
 
-**BONECO humidifier** (`widgets/humidifier/`) shows one W400, H300–H600 or H700 on a Homey dashboard
+**BONECO humidifier** (`widgets/humidifier/`) shows one W400, H300, H320, H400 or H700 on a Homey dashboard
 (Homey Pro, Homey 12.3 or newer; widgets don't run on Homey Cloud). It is display only for now:
 
 - On the left, the device's own dial: one segment per fan level (1–6), lit in sequence as the level changes,

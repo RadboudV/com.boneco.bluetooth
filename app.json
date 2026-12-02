@@ -401,8 +401,8 @@
           "nl": "Modus instellen op [[mode]]"
         },
         "hint": {
-          "en": "In purifier mode the H300-H600 only offer Normal.",
-          "nl": "In de stand Zuiveren kennen de H300-H600 alleen Normaal."
+          "en": "In purifier mode the H300, H320 and H400 only offer Normal.",
+          "nl": "In de stand Zuiveren kennen de H300, H320 en H400 alleen Normaal."
         },
         "args": [
           {
@@ -496,8 +496,8 @@
   "drivers": [
     {
       "name": {
-        "en": "H300 / H320 / H400 / H500 / H600 hybrid",
-        "nl": "H300 / H320 / H400 / H500 / H600 hybride"
+        "en": "H300 / H320 / H400 hybrid",
+        "nl": "H300 / H320 / H400 hybride"
       },
       "class": "humidifier",
       "platforms": [
@@ -752,8 +752,8 @@
     },
     {
       "name": {
-        "en": "Fan F225 / F235 / X500 (experimental)",
-        "nl": "Ventilator F225 / F235 / X500 (experimenteel)"
+        "en": "Fan F225 / F235 (experimental)",
+        "nl": "Ventilator F225 / F235 (experimenteel)"
       },
       "class": "fan",
       "platforms": [
