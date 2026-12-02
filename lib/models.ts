@@ -67,10 +67,15 @@ export function modelForLocalName(localName: string | undefined): BonecoModel | 
     ?? SUPPORTED_MODELS.find((model) => name.startsWith(model.productId.toUpperCase()));
 }
 
-/** "H400/H500" for type 3, otherwise the model number; used in device names. */
-export function modelNumberForDeviceType(deviceType: number): string | undefined {
-  const productIds = [...new Set(SUPPORTED_MODELS
+/** Model numbers that report this device type: one, except type 3 (H400 and H500). */
+export function productIdsForDeviceType(deviceType: number): string[] {
+  return [...new Set(SUPPORTED_MODELS
     .filter((model) => model.deviceType === deviceType)
     .map((model) => model.productId))];
+}
+
+/** "H400/H500" for type 3, otherwise the model number; used in device names. */
+export function modelNumberForDeviceType(deviceType: number): string | undefined {
+  const productIds = productIdsForDeviceType(deviceType);
   return productIds.length > 0 ? productIds.join('/') : undefined;
 }

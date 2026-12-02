@@ -7,6 +7,7 @@ import Homey from 'homey';
 import { AuthRejectedError, BonecoConnection, BleManagerLike } from './connection';
 import {
   DRIVER_ID_BY_FAMILY, DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
+  productIdsForDeviceType,
 } from './models';
 import type BonecoDevice from './boneco-device';
 import { KNOWN_KEYS_SETTING, maskKey } from './known-keys';
@@ -27,6 +28,8 @@ interface DiscoveredDevice {
   peripheralUuid: string;
   address: string;
   name: string;
+  /** Model number from the advertised name, when it names one (tells the H400 from the H500). */
+  productId?: string;
   pairingActive: boolean;
 }
 
@@ -179,6 +182,7 @@ export default class BonecoDriver extends Homey.Driver {
             peripheralUuid: advertisement.uuid,
             address: advertisement.address,
             name: `BONECO ${model?.productName ?? (advertisement.localName || '?')}`,
+            productId: model?.productId,
             pairingActive: data.pairingActive,
           };
         });
@@ -285,7 +289,14 @@ export default class BonecoDriver extends Homey.Driver {
         return {
           name: this.uniqueDeviceName(result.info.deviceType, result.name),
           data: { id: selected.peripheralUuid },
-          store: { deviceKey: result.deviceKeyHex, address: selected.address, deviceType: result.info.deviceType },
+          store: {
+            deviceKey: result.deviceKeyHex,
+            address: selected.address,
+            deviceType: result.info.deviceType,
+            // The advertised model, kept only when it fits the reported type: type 3 is both H400 and H500.
+            ...(selected.productId && productIdsForDeviceType(result.info.deviceType).includes(selected.productId)
+              ? { advertisedModel: selected.productId } : {}),
+          },
           settings: {
             model: modelNumberForDeviceType(result.info.deviceType) ?? '?',
             firmware_version: result.info.softwareVersion,

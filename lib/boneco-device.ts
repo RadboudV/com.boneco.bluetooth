@@ -11,7 +11,9 @@ import {
   BluetoothModuleInfo, DeviceInfo, DeviceState, MODE_IDS, OPERATING_MODE_IDS, OperationMode, ReminderKind,
   modeStatusFromId, operatingModeFromId,
 } from './protocol';
-import { DeviceFamily, modelForDeviceType, modelNumberForDeviceType } from './models';
+import {
+  DeviceFamily, modelForDeviceType, modelNumberForDeviceType, productIdsForDeviceType,
+} from './models';
 import { KNOWN_KEYS_SETTING } from './known-keys';
 import { WIDGET_CAPABILITIES, WidgetState, widgetStateFrom } from './widget-state';
 
@@ -112,14 +114,19 @@ export const CAPABILITIES_BY_FAMILY: Record<DeviceFamily, string[]> = {
  * - W400: all values from the type label (24 V DC).
  * - H700: the manual gives standby < 0.5 W, level 1 2.6 W and level 6 26.5 W.
  * - H320: the manual gives standby 0.5 W, level 1 5.0 W and level 6 11.0 W.
- * For the H700 and H320, levels 2-5 are estimated with a constant factor per level (H700 x1.59,
- * H320 x1.17): the curve that, fitted to the W400's levels 1 and 6, matches its measured label within
- * about 0.2 W. The H700's standby uses the 0.5 W upper bound. Models not listed get no measure_power.
+ * - H300: the manual gives standby 0.04 W, level 1 4.2 W and level 6 11.6 W.
+ * - H400: the manual gives only 4.2-11.6 W, the H300's figures; its standby is taken from the H300.
+ * Levels 2-5 of the H700, H320, H300 and H400 are estimated with a constant factor per level (H700 x1.59,
+ * H320 x1.17, H300/H400 x1.23): the curve that, fitted to the W400's levels 1 and 6, matches its measured
+ * label within about 0.2 W. The H700's standby uses the 0.5 W upper bound. Models not listed (H500, H600)
+ * get no measure_power.
  */
 const POWER_BY_MODEL: Record<string, number[]> = {
   W400: [0.6, 2.7, 3.4, 4.6, 6.2, 8.6, 11.5],
   H700: [0.5, 2.6, 4.1, 6.6, 10.5, 16.7, 26.5],
   H320: [0.5, 5.0, 5.9, 6.9, 8.0, 9.4, 11.0],
+  H300: [0.04, 4.2, 5.1, 6.3, 7.7, 9.5, 11.6],
+  H400: [0.04, 4.2, 5.1, 6.3, 7.7, 9.5, 11.6],
 };
 
 /** Model assumed for the power table before the device has reported its type (one-model drivers only). */
@@ -602,10 +609,22 @@ export default class BonecoDevice extends Homey.Device {
    * Power from the manual or type label: standby when off, otherwise the value for the current fan level
    * (level 1 while the device has not reported a level yet). Null when the model has no table.
    */
-  private approximatePower(state: DeviceState): number | null {
+  /**
+   * Model whose power table applies. A device type shared by two models (type 3: H400 and H500) needs the
+   * model from the advertised name, stored at pairing; without it there is no table, rather than the H400's
+   * values for an H500. Before the device has reported its type, one-model drivers use their own model.
+   */
+  private powerModel(): string | undefined {
     const deviceType = this.getStoreValue('deviceType');
-    const productId = (typeof deviceType === 'number' ? modelForDeviceType(deviceType)?.productId : undefined)
-      ?? POWER_MODEL_BY_FAMILY[this.family];
+    if (typeof deviceType !== 'number') return POWER_MODEL_BY_FAMILY[this.family];
+    const productIds = productIdsForDeviceType(deviceType);
+    if (productIds.length === 1) return productIds[0];
+    const advertised = this.getStoreValue('advertisedModel');
+    return typeof advertised === 'string' && productIds.includes(advertised) ? advertised : undefined;
+  }
+
+  private approximatePower(state: DeviceState): number | null {
+    const productId = this.powerModel();
     const table = productId ? POWER_BY_MODEL[productId] : undefined;
     if (!table) return null;
     if (!state.enabled) return table[0];

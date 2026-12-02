@@ -14,7 +14,7 @@ import {
 import { maskKey, loginMessageForLog } from '../lib/known-keys';
 import { widgetStateFrom } from '../lib/widget-state';
 import {
-  DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType,
+  DeviceFamily, modelForDeviceType, modelForLocalName, modelNumberForDeviceType, productIdsForDeviceType,
 } from '../lib/models';
 
 let testCount = 0;
@@ -385,6 +385,13 @@ test('widget: missing values stay unknown and the level is clamped to the dial',
   assert.deepEqual(state, { on: true, level: 0, target: null, humidity: null, auto: false, standby: false });
   assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 9, target_humidity: 0.5, measure_humidity: 40, boneco_mode: 'auto' }).level, 6);
   assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: null, boneco_mode: 'auto' }).standby, false);
+});
+
+test('models: type 3 is both H400 and H500, other types one model', () => {
+  assert.deepEqual(productIdsForDeviceType(3), ['H400', 'H500']);
+  assert.deepEqual(productIdsForDeviceType(1), ['H300']);
+  assert.deepEqual(productIdsForDeviceType(15), ['H320']);
+  assert.deepEqual(productIdsForDeviceType(99), []);
 });
 
 console.log(`\n${testCount} tests passed`);
