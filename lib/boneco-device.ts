@@ -1,5 +1,5 @@
 /*
- * Shared Homey device for all BONECO Bluetooth drivers (W400, H300-H600, H700, fans).
+ * Shared Homey device for all BONECO Bluetooth drivers (W400, H300 / H320 / H400, H700, fans).
  * Each driver's device.ts only says which device family it is.
  */
 
@@ -540,7 +540,7 @@ export default class BonecoDevice extends Homey.Device {
     await this.setValue('boneco_fan_level', state.fanLevel >= 1 ? state.fanLevel : null);
     await this.setValue('boneco_alarm_fan', info.fanError);
     const power = this.approximatePower(state);
-    // Drivers with several models (H300-H600) get the capability only once the model is known to have a table.
+    // Drivers with several models (H300 / H320 / H400) get the capability only once the model is known to have a table.
     if (power !== null && !this.hasCapability('measure_power')) {
       await this.addCapability('measure_power').catch(this.error.bind(this));
     }

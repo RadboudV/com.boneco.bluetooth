@@ -57,9 +57,9 @@ const PAIRING_ATTEMPTS = 3;
 /** Shown in the device list when a driver is asked for a model of another driver. */
 const DRIVER_NAME_BY_FAMILY: Record<DeviceFamily, string> = {
   [DeviceFamily.Humidifier]: 'W400',
-  [DeviceFamily.SimpleClimate]: 'H300 / H320 / H400 / H500 / H600',
+  [DeviceFamily.SimpleClimate]: 'H300 / H320 / H400',
   [DeviceFamily.TopClimate]: 'H700',
-  [DeviceFamily.AirFan]: 'Fan F225 / F235 / X500',
+  [DeviceFamily.AirFan]: 'Fan F225 / F235',
 };
 
 /** Thrown when a pairing run is stopped because the dialog closed or a new pairing started. */

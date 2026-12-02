@@ -141,7 +141,7 @@ export function operatingModeFromId(operatingModeId: string): OperationMode {
 }
 
 /**
- * Whether a mode can be used in an operating mode. Simple climate devices (H300-H600) only offer
+ * Whether a mode can be used in an operating mode. Simple climate devices (H300, H320, H400) only offer
  * Normal (custom) in purifier mode; every other combination is allowed (pyboneco device.py).
  */
 export function isModeAllowed(family: DeviceFamily, operatingMode: OperationMode, modeStatus: ModeStatus): boolean {
