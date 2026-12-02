@@ -661,6 +661,7 @@ export default class BonecoDevice extends Homey.Device {
       target_humidity: value<number>('target_humidity'),
       measure_humidity: value<number>('measure_humidity'),
       boneco_mode: value<string>('boneco_mode'),
+      boneco_operating_mode: value<string>('boneco_operating_mode'),
     });
   }
 

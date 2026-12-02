@@ -105,9 +105,11 @@ and filter (1 year) reminders. On/off, target humidity and child lock use Homey'
 (Homey Pro, Homey 12.3 or newer; widgets don't run on Homey Cloud). It is display only for now:
 
 - On the left, the device's own dial: one segment per fan level (1–6), lit in sequence as the level changes,
-  and the mode LED above it: an outline in Normal, Sleep and Baby, solid blue in Auto, slowly breathing in Auto
+  and the mode LED above it: an outline in Normal, Sleep and Baby, solid in Auto, slowly breathing in Auto
   standby. Standby is derived (Auto mode with the measured humidity at or above the target), since the device
-  does not report it.
+  does not report it. The dial's colour follows the operating mode, as on the device: blue for humidify (and on
+  the W400), green for purify, white for humidify + purify. On a light dashboard white is drawn in a dark
+  frame so it stays visible.
 - On the right, the device name, the measured humidity in large figures and the target humidity below it,
   with Off, Auto or Standby after it. While the device is off the humidity shows as unknown.
 

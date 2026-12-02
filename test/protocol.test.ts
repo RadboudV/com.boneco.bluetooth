@@ -362,30 +362,30 @@ test('device keys are masked in logs: first 4 characters, the rest stars', () =>
 });
 
 test('widget: running at fan level 4 shows 4 segments, target as whole percent', () => {
-  const state = widgetStateFrom({ onoff: true, boneco_fan_level: 4, target_humidity: 0.5, measure_humidity: 45, boneco_mode: 'normal' });
-  assert.deepEqual(state, { on: true, level: 4, target: 50, humidity: 45, auto: false, standby: false });
+  const state = widgetStateFrom({ onoff: true, boneco_fan_level: 4, target_humidity: 0.5, measure_humidity: 45, boneco_mode: 'normal', boneco_operating_mode: null });
+  assert.deepEqual(state, { on: true, level: 4, target: 50, humidity: 45, auto: false, standby: false, colour: 'blue' });
 });
 
 test('widget: auto mode is solid; standby once humidity has reached the target', () => {
-  const below = widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: 44, boneco_mode: 'auto' });
+  const below = widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: 44, boneco_mode: 'auto', boneco_operating_mode: null });
   assert.equal(below.auto, true);
   assert.equal(below.standby, false);
-  const reached = widgetStateFrom({ onoff: true, boneco_fan_level: 2, target_humidity: 0.5, measure_humidity: 50, boneco_mode: 'auto' });
+  const reached = widgetStateFrom({ onoff: true, boneco_fan_level: 2, target_humidity: 0.5, measure_humidity: 50, boneco_mode: 'auto', boneco_operating_mode: null });
   assert.equal(reached.standby, true);
-  const normalAbove = widgetStateFrom({ onoff: true, boneco_fan_level: 2, target_humidity: 0.5, measure_humidity: 60, boneco_mode: 'normal' });
+  const normalAbove = widgetStateFrom({ onoff: true, boneco_fan_level: 2, target_humidity: 0.5, measure_humidity: 60, boneco_mode: 'normal', boneco_operating_mode: null });
   assert.equal(normalAbove.standby, false, 'standby only exists in auto mode');
 });
 
 test('widget: off shows no segments, no humidity and no mode, but keeps the target', () => {
-  const state = widgetStateFrom({ onoff: false, boneco_fan_level: 4, target_humidity: 0.6, measure_humidity: 45, boneco_mode: 'auto' });
-  assert.deepEqual(state, { on: false, level: 0, target: 60, humidity: null, auto: false, standby: false });
+  const state = widgetStateFrom({ onoff: false, boneco_fan_level: 4, target_humidity: 0.6, measure_humidity: 45, boneco_mode: 'auto', boneco_operating_mode: null });
+  assert.deepEqual(state, { on: false, level: 0, target: 60, humidity: null, auto: false, standby: false, colour: 'blue' });
 });
 
 test('widget: missing values stay unknown and the level is clamped to the dial', () => {
-  const state = widgetStateFrom({ onoff: true, boneco_fan_level: null, target_humidity: null, measure_humidity: null, boneco_mode: null });
-  assert.deepEqual(state, { on: true, level: 0, target: null, humidity: null, auto: false, standby: false });
-  assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 9, target_humidity: 0.5, measure_humidity: 40, boneco_mode: 'auto' }).level, 6);
-  assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: null, boneco_mode: 'auto' }).standby, false);
+  const state = widgetStateFrom({ onoff: true, boneco_fan_level: null, target_humidity: null, measure_humidity: null, boneco_mode: null, boneco_operating_mode: null });
+  assert.deepEqual(state, { on: true, level: 0, target: null, humidity: null, auto: false, standby: false, colour: 'blue' });
+  assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 9, target_humidity: 0.5, measure_humidity: 40, boneco_mode: 'auto', boneco_operating_mode: null }).level, 6);
+  assert.equal(widgetStateFrom({ onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: null, boneco_mode: 'auto', boneco_operating_mode: null }).standby, false);
 });
 
 test('models: type 3 is both H400 and H500, other types one model', () => {
@@ -393,6 +393,14 @@ test('models: type 3 is both H400 and H500, other types one model', () => {
   assert.deepEqual(productIdsForDeviceType(1), ['H300']);
   assert.deepEqual(productIdsForDeviceType(15), ['H320']);
   assert.deepEqual(productIdsForDeviceType(99), []);
+});
+
+test('widget: dial colour follows the operating mode (blue humidify, green purify, white hybrid)', () => {
+  const base = { onoff: true, boneco_fan_level: 3, target_humidity: 0.5, measure_humidity: 45, boneco_mode: 'normal' };
+  assert.equal(widgetStateFrom({ ...base, boneco_operating_mode: 'humidifier' }).colour, 'blue');
+  assert.equal(widgetStateFrom({ ...base, boneco_operating_mode: 'purifier' }).colour, 'green');
+  assert.equal(widgetStateFrom({ ...base, boneco_operating_mode: 'hybrid' }).colour, 'white');
+  assert.equal(widgetStateFrom({ ...base, boneco_operating_mode: null }).colour, 'blue', 'the W400 has no operating mode');
 });
 
 console.log(`\n${testCount} tests passed`);

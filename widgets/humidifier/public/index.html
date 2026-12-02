@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     :root {
-      --seg-on: var(--homey-color-blue, #1E88F0);
+      /* Dial colour per operating mode: blue humidify, green purify, white humidify + purify. */
+      --blue-on: var(--homey-color-blue, #1E88F0);
+      --green-on: #1FAA63;
+      --white-on: #FFFFFF;
+      /* On the light dashboard white LEDs sit on a dark bezel, as on the device; dark mode needs none. */
+      --white-bezel: #3C3F44;
+      --white-idle: #6E7278;
       --seg-idle: #DCDDDF;
       --led-ring: #9AA0A6;
       --disc-top: #F7F7F8;
@@ -15,7 +21,11 @@
       --knob-shadow: rgba(0, 0, 0, 0.18);
     }
     .homey-dark-mode {
-      --seg-on: #3D9BFF;
+      --blue-on: #3D9BFF;
+      --green-on: #3DD68C;
+      --white-on: #F2F3F5;
+      --white-bezel: transparent;
+      --white-idle: #34383D;
       --seg-idle: #34383D;
       --led-ring: #6B7077;
       --disc-top: #3A3D42;
@@ -34,9 +44,13 @@
     }
     .widget { display: flex; align-items: center; gap: 16px; height: 100%; min-width: 0; }
     .widget.unavailable { opacity: 0.5; }
-    .dial { height: 100%; max-height: 128px; aspect-ratio: 1 / 1; flex: none; }
+    .dial { height: 100%; max-height: 128px; aspect-ratio: 1 / 1; flex: none; --seg-on: var(--blue-on); --bezel: transparent; }
+    .dial.green { --seg-on: var(--green-on); }
+    .dial.white { --seg-on: var(--white-on); --seg-idle: var(--white-idle); --bezel: var(--white-bezel); --led-ring: var(--white-idle); }
     .seg { fill: none; stroke-width: 7px; stroke: var(--seg-idle); transition: stroke 0.3s ease; }
     .seg.on { stroke: var(--seg-on); }
+    .seg-edge { fill: none; stroke-width: 11px; stroke: var(--bezel); transition: stroke 0.3s ease; }
+    .led-bezel { fill: var(--bezel); transition: fill 0.3s ease; }
     .led { fill: none; stroke: var(--led-ring); stroke-width: 1.2px; transition: fill 0.3s ease, stroke 0.3s ease; }
     .led.auto { fill: var(--seg-on); stroke: var(--seg-on); }
     .led.standby { fill: var(--seg-on); stroke: var(--seg-on); animation: breathe 3s ease-in-out infinite; }
@@ -76,6 +90,7 @@
         </radialGradient>
       </defs>
       <g id="segments"></g>
+      <circle class="led-bezel" cx="64" cy="5" r="5"></circle>
       <circle class="led" id="led" cx="64" cy="5" r="3"></circle>
       <circle cx="64" cy="70" r="44" fill="url(#disc)"></circle>
       <circle class="knob-shadow" cx="64" cy="72" r="28"></circle>
@@ -99,13 +114,17 @@
       const rad = (deg * Math.PI) / 180;
       return `${(64 + 52 * Math.sin(rad)).toFixed(2)} ${(68 - 52 * Math.cos(rad)).toFixed(2)}`;
     };
-    const segments = STARTS.map((start) => {
+    // Each segment is a bezel path (only drawn for white on the light dashboard) with the segment on top.
+    // The bezel reaches 1.2 degrees past each end so it frames the segment, leaving a small gap between them.
+    const BEZEL_OVERHANG = 1.2;
+    const segments = STARTS.map((start) => ['seg-edge', 'seg'].map((className) => {
+      const overhang = className === 'seg-edge' ? BEZEL_OVERHANG : 0;
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('class', 'seg');
-      path.setAttribute('d', `M ${point(start)} A 52 52 0 0 1 ${point(start + SPAN)}`);
+      path.setAttribute('class', className);
+      path.setAttribute('d', `M ${point(start - overhang)} A 52 52 0 0 1 ${point(start + SPAN + overhang)}`);
       document.getElementById('segments').appendChild(path);
       return path;
-    });
+    }));
 
     function onHomeyReady(Homey) {
       const $ = (id) => document.getElementById(id);
@@ -147,11 +166,13 @@
         else if (state.auto) status = labels.auto;
         $('status').textContent = status ? ` · ${status}` : '';
         // Light up one after the other on the way up; switch off from the outside in on the way down.
-        segments.forEach((segment, index) => {
+        segments.forEach((paths, index) => {
           const active = index < state.level;
-          segment.style.transitionDelay = `${(active ? index : segments.length - 1 - index) * 70}ms`;
-          segment.classList.toggle('on', active);
+          paths[1].style.transitionDelay = `${(active ? index : segments.length - 1 - index) * 70}ms`;
+          paths[1].classList.toggle('on', active);
         });
+        $('dial').classList.toggle('green', state.colour === 'green');
+        $('dial').classList.toggle('white', state.colour === 'white');
         $('led').classList.toggle('auto', state.auto && !state.standby);
         $('led').classList.toggle('standby', state.standby);
         $('dial').setAttribute('aria-label', `${state.level} / ${segments.length}`);
